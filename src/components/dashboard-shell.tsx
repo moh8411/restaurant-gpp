@@ -67,6 +67,11 @@ const memberRoutes = new Set([
 ]);
 
 const memberNavigation: NavItem[] = [
+  {
+  label: "Dashboard",
+  href: "/dashboard/member",
+  icon: LayoutDashboard,
+},
   ...navigation.filter((item) =>
     memberRoutes.has(item.href)
   ),
@@ -182,7 +187,7 @@ const sidebarItems = isAdmin
     label: mobileLabels[item.href] ?? item.label,
   }));
 
-  const homeHref = isAdmin ? "/dashboard" : "/dashboard/purchases";
+  const homeHref = isAdmin ? "/dashboard" : "/dashboard/member";
 
   return (
     <div className="min-h-screen lg:flex">
@@ -284,7 +289,7 @@ const sidebarItems = isAdmin
           ${
             isAdmin
               ? "flex gap-1 overflow-x-auto overscroll-x-contain px-2 py-1"
-              : "grid grid-cols-4 gap-1 px-2 py-1"
+              : "grid grid-cols-5 gap-1 px-2 py-1"
           }`}
       >
         <Suspense fallback={<NavLinks items={bottomItems} mobile />}>
