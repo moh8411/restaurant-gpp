@@ -100,9 +100,14 @@ const mobileNavigation: NavItem[] = [
   navigation[2],
   navigation[3],
   {
-    label: "More",
-    href: "/dashboard/more",
-    icon: MoreHorizontal,
+  label: "Corrections & Audit",
+  href: "/dashboard/corrections",
+  icon: ShieldCheck,
+  },
+    {
+    label: "Companies",
+    href: "/dashboard/companies",
+    icon: Building2,
   },
   
 {
@@ -110,6 +115,16 @@ const mobileNavigation: NavItem[] = [
   href: "/dashboard/consumption",
   icon: UtensilsCrossed,
 },
+  {
+    label: "Reports",
+    href: "/dashboard/reports",
+    icon: ChartNoAxesCombined,
+  },
+    {
+    label: "Users",
+    href: "/dashboard/users",
+    icon: ShieldCheck,
+  },
 
 ];
 
