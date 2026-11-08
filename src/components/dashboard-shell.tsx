@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarRange,
   Apple,
   Building2,
   ChartNoAxesCombined,
@@ -50,6 +51,11 @@ const navigation: NavItem[] = [
     href: "/dashboard/operations",
     icon: ClipboardCheck,
   },
+  {
+  label: "Monthly Attendance",
+  href: "/dashboard/attendance/monthly",
+  icon: CalendarRange,
+},
 ];
 
 const memberRoutes = new Set([
