@@ -240,11 +240,6 @@ async function TodayAttendanceContent() {
         </div>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Total Iraqi · Today" value={iraqi} icon={UsersRound} theme="bg-emerald-50 text-emerald-700" />
-        <MetricCard label="Total Pakistani · Today" value={pakistani} icon={UsersRound} theme="bg-sky-50 text-sky-700" />
-        <MetricCard label="Grand Total · Today" value={iraqi + pakistani} icon={CheckCircle2} theme="bg-violet-50 text-violet-700" />
-      </div>
 
       {incomplete && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">

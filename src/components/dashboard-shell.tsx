@@ -30,7 +30,11 @@ type NavItem = {
 
 const navigation: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Attendance", href: "/dashboard/attendance", icon: ClipboardList },
+  {
+  label: "Monthly Attendance",
+  href: "/dashboard/attendance/monthly",
+  icon: CalendarRange,
+},
   { label: "Purchases", href: "/dashboard/purchases", icon: ShoppingCart },
   { label: "Inventory", href: "/dashboard/inventory", icon: Package },
   {
@@ -52,11 +56,7 @@ const navigation: NavItem[] = [
     href: "/dashboard/operations",
     icon: ClipboardCheck,
   },
-  {
-  label: "Monthly Attendance",
-  href: "/dashboard/attendance/monthly",
-  icon: CalendarRange,
-},
+  
 
 ];
 

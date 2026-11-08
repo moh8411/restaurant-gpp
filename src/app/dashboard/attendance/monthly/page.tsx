@@ -1,5 +1,7 @@
+
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
+import { NextBreakfastPanel } from "../next-breakfast-panel";
 import { connection } from "next/server";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CalendarDays,
@@ -200,6 +202,17 @@ async function MatrixContent({ searchParams }: Props) {
         </Link>
       </form>
     </div>
+
+    {/* Tomorrow Breakfast — Super Admin */}
+    <Suspense
+      fallback={
+        <div className="rounded-2xl bg-slate-100 p-5">
+          Loading tomorrow&apos;s Breakfast...
+        </div>
+      }
+    >
+      <NextBreakfastPanel />
+    </Suspense>
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 p-5">

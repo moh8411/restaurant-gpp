@@ -4,7 +4,7 @@ import { connection } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
-
+import { NextBreakfastPanel } from "./next-breakfast-panel";
 import AttendanceManager, {
   type AttendanceCompany,
   type MealSummary,
@@ -199,14 +199,28 @@ async function AttendanceContent({
   );
 
   return (
-    <AttendanceManager
-      key={`${selectedDate}-${selectedMeal}`}
-      companies={companies}
-      summaries={summaries}
-      selectedDate={selectedDate}
-      selectedMeal={selectedMeal}
-      today={today}
-    />
+    <div className="space-y-6">
+      {/* Tomorrow Breakfast — Super Admin */}
+      <Suspense
+        fallback={
+          <div className="rounded-2xl bg-slate-100 p-5">
+            Loading tomorrow&apos;s Breakfast...
+          </div>
+        }
+      >
+        <NextBreakfastPanel />
+      </Suspense>
+
+      {/* Your existing Daily Attendance form */}
+      <AttendanceManager
+        key={`${selectedDate}-${selectedMeal}`}
+        companies={companies}
+        summaries={summaries}
+        selectedDate={selectedDate}
+        selectedMeal={selectedMeal}
+        today={today}
+      />
+    </div>
   );
 }
 
