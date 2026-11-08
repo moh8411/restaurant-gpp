@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  CalendarDays,
   CalendarRange,
   Apple,
   Building2,
@@ -56,6 +57,7 @@ const navigation: NavItem[] = [
   href: "/dashboard/attendance/monthly",
   icon: CalendarRange,
 },
+
 ];
 
 const memberRoutes = new Set([
@@ -63,6 +65,17 @@ const memberRoutes = new Set([
   "/dashboard/inventory",
   "/dashboard/consumption",
 ]);
+
+const memberNavigation: NavItem[] = [
+  ...navigation.filter((item) =>
+    memberRoutes.has(item.href)
+  ),
+  {
+    label: "Today Attendance",
+    href: "/dashboard/today-attendance",
+    icon: CalendarDays,
+  },
+];
 
 // Shorter text makes mobile navigation easier to scan.
 const mobileLabels: Record<string, string> = {
@@ -159,10 +172,9 @@ export function DashboardShell({
 }) {
   const isAdmin = role === "super_admin";
 
-  const sidebarItems = isAdmin
-    ? navigation
-    : navigation.filter((item) => memberRoutes.has(item.href));
-
+const sidebarItems = isAdmin
+  ? navigation
+  : memberNavigation;
   // Admin: all modules, in a single horizontally scrollable row.
   // Member: only Purchases, Inventory, and Daily Food Consumption.
   const bottomItems = sidebarItems.map((item) => ({
@@ -272,7 +284,7 @@ export function DashboardShell({
           ${
             isAdmin
               ? "flex gap-1 overflow-x-auto overscroll-x-contain px-2 py-1"
-              : "grid grid-cols-3 gap-1 px-2 py-1"
+              : "grid grid-cols-4 gap-1 px-2 py-1"
           }`}
       >
         <Suspense fallback={<NavLinks items={bottomItems} mobile />}>
