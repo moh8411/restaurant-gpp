@@ -13,22 +13,16 @@ export async function login(
   _previousState: LoginState,
   formData: FormData
 ): Promise<LoginState> {
-  const username = String(
-    formData.get("username") ?? ""
-  )
+  const username = String(formData.get("username") ?? "")
     .trim()
     .toLowerCase();
 
-  const password = String(
-    formData.get("password") ?? ""
-  );
+  const password = String(formData.get("password") ?? "");
 
-  const invalidCredentials = {
+  const invalidCredentials: LoginState = {
     error: "Invalid username or password.",
-
   };
 
-  // Validate username format.
   if (
     !/^[a-z0-9._-]{3,40}$/.test(username) ||
     password.length === 0
@@ -36,31 +30,33 @@ export async function login(
     return invalidCredentials;
   }
 
-  // Resolve the username on the server only.
   const admin = createAdminClient();
 
-  const { data: account, error: lookupError } =
-    await admin
-      .from("profiles")
-      .select("login_email, is_active")
-      .eq("username", username)
-      .maybeSingle();
+  const { data: account, error: lookupError } = await admin
+    .from("profiles")
+    .select("id, login_email, role, is_active")
+    .eq("username", username)
+    .maybeSingle();
 
   if (lookupError) {
+    console.error(
+      "Login profile lookup failed:",
+      lookupError.message
+    );
+
     return {
       error: "Unable to access the login database.",
     };
   }
 
   if (
-    !account ||
+    !account?.id ||
     !account.login_email ||
     !account.is_active
   ) {
     return invalidCredentials;
   }
 
-  // Authenticate using Supabase Auth.
   const supabase = await createClient();
 
   const { data, error: authError } =
@@ -69,59 +65,33 @@ export async function login(
       password,
     });
 
-
   if (authError || !data.user) {
     if (process.env.NODE_ENV === "development") {
       console.error("SUPABASE LOGIN ERROR:", {
         code: authError?.code ?? "unknown",
         message: authError?.message ?? "No user returned",
-        status: authError?.status ?? null,
       });
     }
 
     return invalidCredentials;
   }
 
-
-  // Confirm a valid active Restaurant GPP profile.
-  const { data: profile, error: profileError } =
-    await supabase
-      .from("profiles")
-      .select("id, username, role, is_active")
-      .eq("id", data.user.id)
-      .maybeSingle();
-
   if (
-    profileError ||
-    !profile ||
-    !profile.is_active ||
-    profile.username.toLowerCase() !== username
+    data.user.id !== account.id ||
+    (account.role !== "super_admin" &&
+      account.role !== "member")
   ) {
     await supabase.auth.signOut();
-
-    return {
-      error: "Your account is not authorized.",
-    };
+    return invalidCredentials;
   }
-  console.log("LOGIN DEBUG:", {
-    usernameReceived: formData.has("username"),
-    passwordReceived: formData.has("password"),
-    usernameLength: String(
-      formData.get("username") ?? ""
-    ).trim().length,
-    passwordLength: String(
-      formData.get("password") ?? ""
-    ).length,
-  });
 
-redirect(
-  profile.role === "super_admin"
-    ? "/dashboard"
-    : "/dashboard/purchases"
-);
-
+  redirect(
+    account.role === "super_admin"
+      ? "/dashboard"
+      : "/dashboard/member"
+  );
 }
-/////////
+
 export async function logout() {
   const supabase = await createClient();
 
