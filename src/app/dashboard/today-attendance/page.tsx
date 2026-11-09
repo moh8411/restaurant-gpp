@@ -241,12 +241,7 @@ async function TodayAttendanceContent() {
       </header>
 
 
-      {incomplete && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <Clock3 size={17} className="shrink-0" />
-          Totals include saved counts only. Missing attendance is not counted as zero.
-        </div>
-      )}
+
 
       <div className="space-y-4">
         {todayMeals.map((config) => (

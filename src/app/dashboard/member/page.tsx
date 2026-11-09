@@ -243,9 +243,6 @@ async function MemberDashboardContent() {
             <Icon size={35} strokeWidth={1.8} />
           </span>
           <div className="flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide opacity-75">
-              Next Meal · View Only
-            </p>
             <h2 className="mt-1 text-xl font-extrabold sm:text-2xl">
               {selected.title}
             </h2>
@@ -253,9 +250,7 @@ async function MemberDashboardContent() {
               <span className="inline-flex items-center gap-2">
                 <CalendarDays size={16} /> {formatDate(selected.date)}
               </span>
-              <span className="inline-flex items-center gap-2">
-                <Clock3 size={16} /> {selected.window}
-              </span>
+
             </div>
           </div>
         </div>

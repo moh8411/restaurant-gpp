@@ -61,6 +61,7 @@ const navigation: NavItem[] = [
 ];
 
 const memberRoutes = new Set([
+  "/dashboard/member",
   "/dashboard/purchases",
   "/dashboard/inventory",
   "/dashboard/consumption",
