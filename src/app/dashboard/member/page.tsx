@@ -221,10 +221,7 @@ async function MemberDashboardContent() {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-sm font-bold uppercase tracking-wide text-emerald-700">
-            Restaurant GPP · Member
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold text-slate-950 sm:text-3xl">
+           <h1 className="mt-1 text-2xl font-extrabold text-slate-950 sm:text-3xl">
             Member Dashboard
           </h1>
           <p className="mt-2 text-sm text-slate-500">
@@ -258,15 +255,8 @@ async function MemberDashboardContent() {
         <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
           <Metric label="Iraqi" number={iraqi} icon={UsersRound} theme="bg-blue-50 text-blue-700" />
           <Metric label="Pakistani" number={pakistani} icon={UsersRound} theme="bg-emerald-50 text-emerald-700" />
-          <Metric label="Grand Total" number={grandTotal} icon={CheckCircle2} theme="bg-violet-50 text-violet-700" />
+        
         </div>
-
-        {incomplete && (
-          <div className="mx-4 mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:mx-5">
-            <AlertCircle size={18} className="mt-0.5 shrink-0" />
-            Some attendance is not recorded. The summary includes saved counts only; missing values are not zero.
-          </div>
-        )}
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
