@@ -2,10 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import {
-  AlertCircle,
   Building2,
   CalendarDays,
-  CheckCircle2,
   Clock3,
   LockKeyhole,
   Moon,
@@ -194,20 +192,12 @@ async function MemberDashboardContent() {
 
   const anyIraqi = rows.some((row) => row.iraqi !== null);
   const anyPakistani = rows.some((row) => row.pakistani !== null);
-  const incomplete = rows.some(
-    (row) => row.iraqi === null || row.pakistani === null
-  );
-
   const iraqi = anyIraqi
     ? rows.reduce((sum, row) => sum + (row.iraqi ?? 0), 0)
     : null;
   const pakistani = anyPakistani
     ? rows.reduce((sum, row) => sum + (row.pakistani ?? 0), 0)
     : null;
-  const grandTotal = iraqi === null && pakistani === null
-    ? null
-    : (iraqi ?? 0) + (pakistani ?? 0);
-
   const Icon = selected.icon;
   const timeRules = [
     { title: "7 PM – 6 AM", label: "Next Morning Breakfast", icon: Sunrise, meal: "breakfast" },
@@ -224,7 +214,6 @@ async function MemberDashboardContent() {
            <h1 className="mt-1 text-2xl font-extrabold text-slate-950 sm:text-3xl">
             Member Dashboard
           </h1>
-
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm">
           <Clock3 size={18} className="text-emerald-700" />
@@ -257,56 +246,69 @@ async function MemberDashboardContent() {
         </div>
       </section>
 
+      {/* Compact, responsive three-column table matching the reference. */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[460px] border-collapse text-sm">
-            <thead className="bg-emerald-50 text-slate-800">
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead className="bg-emerald-50 text-slate-800">
+            <tr>
+              <th scope="col" className="w-1/2 px-3 py-3 text-left font-bold sm:px-4">
+                Company
+              </th>
+              <th scope="col" className="w-1/4 px-2 py-3 text-center font-bold">
+                Iraqi
+              </th>
+              <th scope="col" className="w-1/4 px-2 py-3 text-center font-bold">
+                Pakistani
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.length === 0 ? (
               <tr>
-                <th scope="col" className="px-5 py-3 text-left">Company</th>
-                <th scope="col" className="px-3 py-3 text-center">Iraqi</th>
-                <th scope="col" className="px-3 py-3 text-center">Pakistani</th>
-  
+                <td colSpan={3} className="px-4 py-8 text-center text-slate-500">
+                  No active companies were found.
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-5 py-8 text-center text-slate-500">
-                    No active companies were found.
-                  </td>
-                </tr>
-              ) : rows.map((row) => {
-                const total = row.iraqi !== null && row.pakistani !== null
-                  ? row.iraqi + row.pakistani
-                  : null;
-                const status = total !== null
-                  ? "Recorded"
-                  : row.iraqi !== null || row.pakistani !== null
-                    ? "Partially recorded"
-                    : "Not recorded";
+            ) : (
+              rows.map((row) => {
+                const isIncomplete =
+                  row.iraqi === null || row.pakistani === null;
+
                 return (
-                  <tr key={row.company_id} className="border-t border-slate-100">
-                    <th scope="row" className="px-5 py-4 text-left font-semibold text-slate-900">
-                      <span className="inline-flex items-center gap-2">
-                        <Building2 size={17} className="text-emerald-700" />
-                        {row.company_name}
+                  <tr key={row.company_id}>
+                    <th
+                      scope="row"
+                      className="px-3 py-4 text-left font-semibold text-slate-900 sm:px-4"
+                    >
+                      <span className="inline-flex items-center gap-2 break-words">
+                        <Building2
+                          size={16}
+                          className="shrink-0 text-emerald-700"
+                        />
+                        <span className="min-w-0 break-words">
+                          {row.company_name}
+                        </span>
                       </span>
-                      {status !== "Recorded" && (
+                      {isIncomplete && (
                         <span className="mt-1 block text-xs font-normal text-amber-700">
-                          {status}
+                          {row.iraqi !== null || row.pakistani !== null
+                            ? "Partially recorded"
+                            : "Not recorded"}
                         </span>
                       )}
                     </th>
-                    <td className="px-3 py-4 text-center tabular-nums">{numberOrDash(row.iraqi)}</td>
-                    <td className="px-3 py-4 text-center tabular-nums">{numberOrDash(row.pakistani)}</td>
-
+                    <td className="px-2 py-4 text-center tabular-nums text-slate-700">
+                      {numberOrDash(row.iraqi)}
+                    </td>
+                    <td className="px-2 py-4 text-center tabular-nums text-slate-700">
+                      {numberOrDash(row.pakistani)}
+                    </td>
                   </tr>
                 );
-              })}
-            </tbody>
-          </table>
-        </div>
+              })
+            )}
+          </tbody>
+        </table>
       </section>
 
       <div className="grid gap-3 md:grid-cols-3">
