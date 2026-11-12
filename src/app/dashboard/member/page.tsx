@@ -224,9 +224,7 @@ async function MemberDashboardContent() {
            <h1 className="mt-1 text-2xl font-extrabold text-slate-950 sm:text-3xl">
             Member Dashboard
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            The next meal's attendance, selected automatically using Baghdad time.
-          </p>
+
         </div>
         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm">
           <Clock3 size={18} className="text-emerald-700" />
@@ -260,14 +258,7 @@ async function MemberDashboardContent() {
       </section>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h3 className="text-lg font-bold text-slate-900">
-            Attendance by Company
-          </h3>
-          <p className="mt-1 text-sm text-slate-500">
-            {selected.title} · {formatDate(selected.date)}
-          </p>
-        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full min-w-[460px] border-collapse text-sm">
             <thead className="bg-emerald-50 text-slate-800">
@@ -275,7 +266,7 @@ async function MemberDashboardContent() {
                 <th scope="col" className="px-5 py-3 text-left">Company</th>
                 <th scope="col" className="px-3 py-3 text-center">Iraqi</th>
                 <th scope="col" className="px-3 py-3 text-center">Pakistani</th>
-                <th scope="col" className="px-4 py-3 text-center">Total</th>
+  
               </tr>
             </thead>
             <tbody>
@@ -309,9 +300,7 @@ async function MemberDashboardContent() {
                     </th>
                     <td className="px-3 py-4 text-center tabular-nums">{numberOrDash(row.iraqi)}</td>
                     <td className="px-3 py-4 text-center tabular-nums">{numberOrDash(row.pakistani)}</td>
-                    <td className="bg-emerald-50/70 px-4 py-4 text-center font-bold tabular-nums text-emerald-900">
-                      {numberOrDash(total)}
-                    </td>
+
                   </tr>
                 );
               })}
