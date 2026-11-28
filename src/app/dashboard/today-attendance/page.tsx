@@ -119,7 +119,7 @@ function MealCard({ title, date, icon: Icon, theme, rows, tomorrow = false }: Me
         </div>
 
         <div className="min-w-0 flex-1 overflow-x-auto">
-          <table className="w-full min-w-[460px] border-separate border-spacing-0 text-sm">
+          <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="bg-emerald-50 text-slate-800">
                 <th scope="col" className="rounded-tl-lg px-4 py-3 text-left">Company</th>

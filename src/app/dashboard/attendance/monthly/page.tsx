@@ -1,7 +1,7 @@
 
 import { Fragment, Suspense } from "react";
 import Link from "next/link";
-import { NextBreakfastPanel } from "../next-breakfast-panel";
+import { AllMealsPanel } from "../all-meals-panel";
 import { connection } from "next/server";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CalendarDays,
@@ -10,7 +10,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
 
-type Props = { searchParams: Promise<{ month?: string | string[] }> };
+type Props = { searchParams: Promise<{ month?: string | string[]; date?: string | string[]; meal?: string | string[] }> };
 type Company = { id: string; name: string };
 type Counts = { iraqi: number | null; pakistani: number | null };
 type Status = "Recorded" | "Partial" | "Missing" | "Pending" | "Upcoming";
@@ -36,10 +36,23 @@ function keyFor(company: string, date: string, meal: string) {
   return `${company}|${date}|${meal}`;
 }
 
+function dateShift(day: string, shift: number) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + shift)).toISOString().slice(0, 10);
+}
+
+function validDate(day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const parsed = new Date(`${day}T12:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+}
+
 function attendanceUrl(date: string, meal: string, company?: string) {
-  const params = new URLSearchParams({ date, meal });
+  // This editor's Breakfast is the morning AFTER the base date.
+  const baseDate = meal === "breakfast" ? dateShift(date, -1) : date;
+  const params = new URLSearchParams({ date: baseDate, month: baseDate.slice(0, 7), meal });
   if (company) params.set("company", company);
-  return `/dashboard/attendance?${params.toString()}`;
+  return `/dashboard/attendance/monthly?${params.toString()}#all-meals-entry`;
 }
 
 function getStatus(c: Counts, date: string, today: string): Status {
@@ -82,6 +95,15 @@ async function MatrixContent({ searchParams }: Props) {
   const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
   const dates = Array.from({ length: daysInMonth }, (_, i) =>
     `${month}-${String(i + 1).padStart(2, "0")}`);
+  const requestedDate = typeof query.date === "string" ? query.date : "";
+  const defaultDate = month === today.slice(0, 7)
+    ? today
+    : dates[dates.length - 1] < today ? dates[dates.length - 1] : today;
+  const entryDate = validDate(requestedDate) && requestedDate <= today
+    ? requestedDate
+    : defaultDate;
+  const initialTab = query.meal === "breakfast" || query.meal === "lunch" || query.meal === "dinner"
+    ? query.meal : undefined;
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     month: "long", year: "numeric", timeZone: "UTC",
   }).format(new Date(`${month}-01T12:00:00Z`));
@@ -203,15 +225,14 @@ async function MatrixContent({ searchParams }: Props) {
       </form>
     </div>
 
-    {/* Tomorrow Breakfast — Super Admin */}
-    <Suspense
-      fallback={
-        <div className="rounded-2xl bg-slate-100 p-5">
-          Loading tomorrow&apos;s Breakfast...
-        </div>
-      }
-    >
-      <NextBreakfastPanel />
+    {/* Enter Lunch, Dinner, and the following morning's Breakfast together. */}
+    <Suspense fallback={<div className="animate-pulse rounded-2xl bg-slate-100 p-6 text-sm text-slate-500">Loading all-meals entry...</div>}>
+      <AllMealsPanel
+        selectedDate={entryDate}
+        pagePath="/dashboard/attendance/monthly"
+        month={month}
+        initialTab={initialTab}
+      />
     </Suspense>
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -221,7 +242,7 @@ async function MatrixContent({ searchParams }: Props) {
         </h2>
         <p className="mt-2 text-sm text-slate-500">
           All active companies appear side by side. Click a status or row action
-          to open the existing attendance form. No attendance is prefilled.
+          to edit its date in the All Meals form above. Missing input values start at 0.
         </p>
       </div>
       {companies.length === 0 ?
@@ -279,7 +300,7 @@ async function MatrixContent({ searchParams }: Props) {
                       <td className="border-r border-slate-200 px-2 py-2 text-center">
                         <div className={`rounded-lg border px-2 py-2 ${statusClass[status]}`}>
                           <p className="text-xs font-bold">{status}</p>
-                          {status !== "Upcoming" && <Link
+                          {(status !== "Upcoming" || (date === dateShift(today, 1) && meal === "breakfast")) && <Link
                             href={attendanceUrl(date, meal, company.id)}
                             className="mt-1 inline-block text-[11px] font-semibold underline underline-offset-2">
                             {status === "Recorded" ? "Review / Edit" : "Enter Attendance"}
@@ -289,7 +310,8 @@ async function MatrixContent({ searchParams }: Props) {
                     </Fragment>;
                   })}
                   <td className="px-3 py-3 text-center">
-                    {date > today ? <span className="text-xs text-slate-400">Not due</span>
+                    {date > today && !(date === dateShift(today, 1) && meal === "breakfast")
+                      ? <span className="text-xs text-slate-400">Not due</span>
                       : <Link href={attendanceUrl(date, meal)}
                         className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800">
                         <Pencil size={13} /> Enter Attendance
@@ -303,8 +325,7 @@ async function MatrixContent({ searchParams }: Props) {
     <p className="text-xs text-slate-500">
       Missing means no saved nationality rows; Partial means only one nationality
       was saved. A saved count of zero is a valid recorded value. The attendance
-      links open Daily Attendance; select the matching company, date and meal if
-      your existing form does not support URL preselection yet.
+      links open the All Meals editor, with Breakfast entered as next morning's date.
     </p>
   </div>;
 }
