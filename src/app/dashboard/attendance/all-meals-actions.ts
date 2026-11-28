@@ -12,6 +12,7 @@ export type AllMealsSaveState = {
 type Meal = "breakfast" | "lunch" | "dinner";
 type SaveRow = {
   company_id: string;
+  attendance_date: string;
   meal: Meal;
   iraqi: number;
   pakistani: number;
@@ -65,12 +66,25 @@ export async function saveAllMealAttendance(
     const row = entry as Record<string, unknown>;
     const company = row.company_id;
     const meal = row.meal;
+    const attendanceDate = row.attendance_date;
     if (
       typeof company !== "string" || !uuidPattern.test(company) ||
       (meal !== "breakfast" && meal !== "lunch" && meal !== "dinner") ||
+      typeof attendanceDate !== "string" || !validDay(attendanceDate) ||
       !validCount(row.iraqi) || !validCount(row.pakistani)
     ) {
       return { success: false, message: "Enter whole numbers from 0 to 1,000,000 for every company and meal." };
+    }
+    const expectedBreakfastToday = baseDate;
+    const nextDay = new Date(`${baseDate}T12:00:00Z`);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    const expectedBreakfastTomorrow = nextDay.toISOString().slice(0, 10);
+    if (meal === "breakfast") {
+      if (attendanceDate !== expectedBreakfastToday && attendanceDate !== expectedBreakfastTomorrow) {
+        return { success: false, message: "Breakfast must be on the selected date or the next date." };
+      }
+    } else if (attendanceDate !== baseDate) {
+      return { success: false, message: "Lunch and Dinner must use the selected date." };
     }
     const key = `${company}:${meal}`;
     if (seen.has(key)) {
@@ -79,10 +93,16 @@ export async function saveAllMealAttendance(
     seen.add(key);
     cleaned.push({
       company_id: company,
+      attendance_date: attendanceDate,
       meal,
       iraqi: row.iraqi,
       pakistani: row.pakistani,
     });
+  }
+
+  const breakfastDates = new Set(cleaned.filter((row) => row.meal === "breakfast").map((row) => row.attendance_date));
+  if (breakfastDates.size !== 1) {
+    return { success: false, message: "Choose one Breakfast date for all companies." };
   }
 
   const supabase = await createClient();
@@ -119,6 +139,6 @@ export async function saveAllMealAttendance(
 
   return {
     success: true,
-    message: "All company attendance saved successfully, including tomorrow's Breakfast.",
+    message: "All company attendance saved successfully, including the selected Breakfast date.",
   };
 }

@@ -10,7 +10,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
 
-type Props = { searchParams: Promise<{ month?: string | string[]; date?: string | string[]; meal?: string | string[] }> };
+type Props = { searchParams: Promise<{ month?: string | string[]; date?: string | string[]; meal?: string | string[]; breakfast?: string | string[] }> };
 type Company = { id: string; name: string };
 type Counts = { iraqi: number | null; pakistani: number | null };
 type Status = "Recorded" | "Partial" | "Missing" | "Pending" | "Upcoming";
@@ -47,10 +47,17 @@ function validDate(day: string) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
-function attendanceUrl(date: string, meal: string, company?: string) {
-  // This editor's Breakfast is the morning AFTER the base date.
-  const baseDate = meal === "breakfast" ? dateShift(date, -1) : date;
-  const params = new URLSearchParams({ date: baseDate, month: baseDate.slice(0, 7), meal });
+function attendanceUrl(date: string, meal: string, today: string, company?: string) {
+  // Historical/today Breakfast opens on its actual date.
+  // Tomorrow Breakfast opens on today's base date with the next-day choice.
+  const isNextBreakfast = meal === "breakfast" && date === dateShift(today, 1);
+  const baseDate = isNextBreakfast ? today : date;
+  const params = new URLSearchParams({
+    date: baseDate,
+    month: baseDate.slice(0, 7),
+    meal,
+  });
+  if (meal === "breakfast") params.set("breakfast", isNextBreakfast ? "tomorrow" : "today");
   if (company) params.set("company", company);
   return `/dashboard/attendance/monthly?${params.toString()}#all-meals-entry`;
 }
@@ -99,11 +106,20 @@ async function MatrixContent({ searchParams }: Props) {
   const defaultDate = month === today.slice(0, 7)
     ? today
     : dates[dates.length - 1] < today ? dates[dates.length - 1] : today;
-  const entryDate = validDate(requestedDate) && requestedDate <= today
-    ? requestedDate
-    : defaultDate;
+  const requestedTomorrowBreakfast = query.meal === "breakfast" &&
+    requestedDate === dateShift(today, 1);
+  const entryDate = requestedTomorrowBreakfast
+    ? today
+    : validDate(requestedDate) && requestedDate <= today
+      ? requestedDate
+      : defaultDate;
   const initialTab = query.meal === "breakfast" || query.meal === "lunch" || query.meal === "dinner"
     ? query.meal : undefined;
+  const initialBreakfastMode = query.breakfast === "today" || query.breakfast === "tomorrow"
+    ? query.breakfast
+    : initialTab === "breakfast" && !requestedTomorrowBreakfast
+      ? "today"
+      : "tomorrow";
   const monthLabel = new Intl.DateTimeFormat("en-US", {
     month: "long", year: "numeric", timeZone: "UTC",
   }).format(new Date(`${month}-01T12:00:00Z`));
@@ -225,13 +241,14 @@ async function MatrixContent({ searchParams }: Props) {
       </form>
     </div>
 
-    {/* Enter Lunch, Dinner, and the following morning's Breakfast together. */}
+    {/* Enter Lunch, Dinner, and the chosen Breakfast date together. */}
     <Suspense fallback={<div className="animate-pulse rounded-2xl bg-slate-100 p-6 text-sm text-slate-500">Loading all-meals entry...</div>}>
       <AllMealsPanel
         selectedDate={entryDate}
         pagePath="/dashboard/attendance/monthly"
         month={month}
         initialTab={initialTab}
+        initialBreakfastMode={initialBreakfastMode}
       />
     </Suspense>
 
@@ -301,7 +318,7 @@ async function MatrixContent({ searchParams }: Props) {
                         <div className={`rounded-lg border px-2 py-2 ${statusClass[status]}`}>
                           <p className="text-xs font-bold">{status}</p>
                           {(status !== "Upcoming" || (date === dateShift(today, 1) && meal === "breakfast")) && <Link
-                            href={attendanceUrl(date, meal, company.id)}
+                            href={attendanceUrl(date, meal, today, company.id)}
                             className="mt-1 inline-block text-[11px] font-semibold underline underline-offset-2">
                             {status === "Recorded" ? "Review / Edit" : "Enter Attendance"}
                           </Link>}
@@ -312,7 +329,7 @@ async function MatrixContent({ searchParams }: Props) {
                   <td className="px-3 py-3 text-center">
                     {date > today && !(date === dateShift(today, 1) && meal === "breakfast")
                       ? <span className="text-xs text-slate-400">Not due</span>
-                      : <Link href={attendanceUrl(date, meal)}
+                      : <Link href={attendanceUrl(date, meal, today)}
                         className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800">
                         <Pencil size={13} /> Enter Attendance
                       </Link>}
@@ -325,7 +342,7 @@ async function MatrixContent({ searchParams }: Props) {
     <p className="text-xs text-slate-500">
       Missing means no saved nationality rows; Partial means only one nationality
       was saved. A saved count of zero is a valid recorded value. The attendance
-      links open the All Meals editor, with Breakfast entered as next morning's date.
+      links open the All Meals editor with Today or Next Day Breakfast selected according to the date.
     </p>
   </div>;
 }

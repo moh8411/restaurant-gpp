@@ -10,6 +10,7 @@ type Props = {
   searchParams: Promise<{
     date?: string | string[];
     meal?: string | string[];
+    breakfast?: string | string[];
   }>;
 };
 
@@ -27,11 +28,6 @@ function isValidDay(day: string) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
-function yesterday(day: string) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date - 1)).toISOString().slice(0, 10);
-}
-
 async function AttendanceContent({ searchParams }: Props) {
   await connection();
   await requireSuperAdmin();
@@ -43,19 +39,26 @@ async function AttendanceContent({ searchParams }: Props) {
     params.meal === "breakfast" || params.meal === "lunch" || params.meal === "dinner"
       ? params.meal : undefined;
 
-  // Keep compatibility with historical links that target a breakfast date:
-  // the new editor selects the preceding day's "Tomorrow Breakfast".
-  const baseDate = queryDate && selectedMeal === "breakfast" && isValidDay(queryDate)
-    ? yesterday(queryDate)
-    : queryDate;
+  // An explicitly requested future Breakfast date is tomorrow, not a new
+  // base date. All other requested dates refer to the date itself.
+  const tomorrowDate = new Date(`${today}T12:00:00Z`);
+  tomorrowDate.setUTCDate(tomorrowDate.getUTCDate() + 1);
+  const tomorrow = tomorrowDate.toISOString().slice(0, 10);
+  const requestedTomorrowBreakfast = selectedMeal === "breakfast" && queryDate === tomorrow;
+  const baseDate = requestedTomorrowBreakfast ? today : queryDate;
   const selectedDate = isValidDay(baseDate) && baseDate <= today ? baseDate : today;
+  const initialBreakfastMode = params.breakfast === "today" || params.breakfast === "tomorrow"
+    ? params.breakfast
+    : selectedMeal === "breakfast" && !requestedTomorrowBreakfast
+      ? "today"
+      : "tomorrow";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-950">Attendance</h1>
-          <p className="mt-1 text-sm text-slate-500">Enter Lunch, Dinner, and next morning's Breakfast in one save.</p>
+          <p className="mt-1 text-sm text-slate-500">Enter Lunch, Dinner, and your choice of Today or Next Day Breakfast in one save.</p>
         </div>
         <Link href="/dashboard/attendance/monthly"
           className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 px-4 py-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-50">
@@ -66,6 +69,7 @@ async function AttendanceContent({ searchParams }: Props) {
         selectedDate={selectedDate}
         pagePath="/dashboard/attendance"
         initialTab={selectedMeal}
+        initialBreakfastMode={initialBreakfastMode}
       />
     </div>
   );

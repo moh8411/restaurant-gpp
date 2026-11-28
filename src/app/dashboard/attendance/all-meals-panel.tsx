@@ -8,6 +8,7 @@ type Props = {
   pagePath: string;
   month?: string;
   initialTab?: Meal;
+  initialBreakfastMode?: "today" | "tomorrow";
 };
 
 type AttendanceRow = {
@@ -37,7 +38,7 @@ function isValidDay(day: string) {
   return !Number.isNaN(value.getTime()) && value.toISOString().slice(0, 10) === day;
 }
 
-export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab }: Props) {
+export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab, initialBreakfastMode }: Props) {
   await connection();
   await requireSuperAdmin();
 
@@ -89,11 +90,11 @@ export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab 
     counts.set(key, item);
   }
 
-  function makeRows(day: string): CompanyAttendanceRow[] {
+  function makeRows(day: string, breakfastMode: "today" | "tomorrow"): CompanyAttendanceRow[] {
     const entries: CompanyAttendanceRow[] = [];
     for (const company of companiesResult.data ?? []) {
       for (const meal of ["breakfast", "lunch", "dinner"] as const) {
-        const actualDate = meal === "breakfast" ? shift(day, 1) : day;
+        const actualDate = meal === "breakfast" && breakfastMode === "tomorrow" ? shift(day, 1) : day;
         const value = counts.get(`${company.id}|${actualDate}|${meal}`);
         entries.push({
           companyId: company.id,
@@ -107,19 +108,23 @@ export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab 
     return entries;
   }
 
-  const rows = makeRows(selectedDate);
-  const previousRows = makeRows(yesterday);
-  const signature = rows.map((r) => `${r.companyId}:${r.meal}:${r.iraqi}:${r.pakistani}`).join("|");
+  const rows = makeRows(selectedDate, "tomorrow");
+  const todayBreakfastRows = makeRows(selectedDate, "today").filter((row) => row.meal === "breakfast");
+  const previousRows = makeRows(yesterday, "tomorrow");
+  const previousTodayRows = makeRows(yesterday, "today");
 
   return <AllMealsEditor
-    key={`${selectedDate}:${signature}`}
+    key={`${selectedDate}:${initialTab ?? "breakfast"}:${initialBreakfastMode ?? "tomorrow"}`}
     date={selectedDate}
     today={today}
     tomorrow={tomorrow}
     rows={rows}
+    todayBreakfastRows={todayBreakfastRows}
     previousRows={previousRows}
+    previousTodayRows={previousTodayRows}
     pagePath={pagePath}
     month={month}
     initialTab={initialTab}
+    initialBreakfastMode={initialBreakfastMode}
   />;
 }
