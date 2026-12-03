@@ -25,7 +25,7 @@ const groups = [
       {
         label: "Monthly Attendance",
         description: "Enter and review meal counts by company.",
-        href: "/dashboard/attendance/monthly",
+        href: "/dashboard/monthly-attendance",
         icon: CalendarRange,
       },
       {

@@ -22,8 +22,3 @@ export function shiftCalendarDay(day: string, offset: number) {
   date.setUTCDate(date.getUTCDate() + offset);
   return date.toISOString().slice(0, 10);
 }
-
-export function shiftAttendanceEntryDay(day: string, offset: number) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date + offset)).toISOString().slice(0, 10);
-}

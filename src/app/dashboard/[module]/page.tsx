@@ -11,11 +11,6 @@ type PageProps = {
 };
 
 const modules = {
-  attendance: {
-    title: "Meal Attendance",
-    description:
-      "Record breakfast, lunch, and dinner attendance for each company and nationality.",
-  },
   purchases: {
     title: "Purchases",
     description:

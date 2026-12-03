@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AlertTriangle, ArrowUpRight, ChefHat, Moon, Sun, Sunrise } from "lucide-react";
 import { PageHeading, SummaryStrip } from "@/components/page-heading";
 import { displayUnit, formatDecimal as formatNumber } from "@/lib/format-numbers";
+import { monthlyAttendanceHref } from "./monthly-attendance/attendance-rules";
 import type { ReportsData } from "./reports/reports-dashboard";
 
 export type DashboardStockItem = {
@@ -111,8 +112,9 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
   const companyAttendance = [...todayReport.companies].sort((a, b) => b.total - a.total).slice(0, 6);
   const consumption = todayReport.consumption.slice(0, 6);
   const todaysReportLink = `/dashboard/reports?from=${today}&to=${today}`;
+  const todaysAttendanceLink = monthlyAttendanceHref(today);
   const serviceMetrics = [
-    { label: "Today's Meal Visits", value: formatNumber(todaySummary.total_visits), href: "/dashboard/attendance" },
+    { label: "Today's Meal Visits", value: formatNumber(todaySummary.total_visits), href: todaysAttendanceLink },
     { label: "Today's Purchases", value: formatNumber(todaySummary.total_iqd_equivalent) + " IQD", href: "/dashboard/purchases" },
     { label: "Active Companies", value: formatNumber(activeCompanies), href: "/dashboard/companies" },
     { label: "Inventory Alerts", value: formatNumber(stockAlerts.length), href: "/dashboard/inventory" },
@@ -136,7 +138,7 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
 
       <div className="overview-columns">
         <LedgerSection title="Today's Meal Attendance"
-          actions={<SectionLink href={`/dashboard/attendance?date=${today}&meal=breakfast`}>Enter Attendance</SectionLink>}>
+          actions={<SectionLink href={todaysAttendanceLink}>Enter Attendance</SectionLink>}>
           {!attendanceSaved && <p className="ledger-notice">Today’s meal counts are pending. Displayed zeros are unconfirmed.</p>}
           <dl className="overview-rows">
             {meals.map(({ label, value, icon: Icon }) => (
@@ -181,7 +183,7 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
           <p className="ledger-note">Uses the exchange rate saved on each USD bill.</p>
         </LedgerSection>
 
-        <LedgerSection title="Today's Company Attendance" actions={<SectionLink href="/dashboard/attendance">Open Attendance</SectionLink>}>
+        <LedgerSection title="Today's Company Attendance" actions={<SectionLink href={todaysAttendanceLink}>Open Attendance</SectionLink>}>
           {companyAttendance.length === 0 ? <p className="ledger-note">No company attendance recorded today.</p> : (
             <ul className="overview-rows">{companyAttendance.map((company) => (
               <li key={company.company_id}>

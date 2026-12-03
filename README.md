@@ -16,6 +16,5 @@ Run `npm run dev` and open [localhost:3000](http://localhost:3000).
 
 ```sh
 npm run lint
-node --test src/app/dashboard/attendance/monthly/attendance-rules.test.mjs
 npm run build
 ```

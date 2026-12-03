@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Apple, Building2, CalendarDays, CalendarRange, ChartNoAxesCombined,
+  Apple, Building2, CalendarRange, ChartNoAxesCombined,
   ClipboardCheck, Ellipsis, LayoutDashboard, Package, ShieldCheck,
   ShoppingCart, UtensilsCrossed, type LucideIcon,
 } from "lucide-react";
@@ -20,7 +20,7 @@ const purchases = { path: "/purchases", label: "Purchases", icon: ShoppingCart }
 const inventory = { path: "/inventory", label: "Inventory", icon: Package };
 const consumption = { path: "/consumption", label: "Daily Food Consumption", short: "Usage", icon: UtensilsCrossed };
 const overview = { path: "", label: "Dashboard", short: "Home", icon: LayoutDashboard };
-const monthly = { path: "/attendance/monthly", label: "Monthly Attendance", icon: CalendarRange };
+const monthly = { path: "/monthly-attendance", label: "Monthly Attendance", icon: CalendarRange };
 const reports = { path: "/reports", label: "Reports", icon: ChartNoAxesCombined };
 const companies = { path: "/companies", label: "Companies", icon: Building2 };
 const users = { path: "/users", label: "Users", icon: ShieldCheck };
@@ -28,10 +28,9 @@ const foodItems = { path: "/food-items", label: "Food Items", icon: Apple };
 const corrections = { path: "/corrections", label: "Corrections & Audit", icon: ShieldCheck };
 const operations = { path: "/operations", label: "Daily Operations Check", icon: ClipboardCheck };
 const memberHome = { path: "/member", label: "Dashboard", short: "Home", icon: LayoutDashboard };
-const today = { path: "/today-attendance", label: "Today Attendance", short: "Attendance", icon: CalendarDays };
 const more = { path: "/more", label: "More", icon: Ellipsis };
 const adminTabs = [overview, purchases, inventory, consumption, more];
-const memberTabs = [memberHome, purchases, inventory, consumption, today];
+const memberTabs = [memberHome, purchases, inventory, consumption];
 
 const adminSections = [
   { title: "Service", items: [overview, monthly, operations] },
@@ -39,7 +38,7 @@ const adminSections = [
   { title: "Administration", items: [reports, companies, users, corrections] },
 ];
 const memberSections = [
-  { title: "Service", items: [memberHome, today] },
+  { title: "Service", items: [memberHome] },
   { title: "Stock & Purchasing", items: [inventory, purchases, consumption] },
 ];
 

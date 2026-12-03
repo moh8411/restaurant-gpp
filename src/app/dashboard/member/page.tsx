@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -14,7 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 import {
   attendanceTotals, formatAttendanceCount, formatMealDate, MealAttendanceTable, type AttendanceRow,
 } from "@/components/meal-attendance-table";
-import { shiftDay, type Meal } from "../attendance/monthly/attendance-rules";
+import { shiftCalendarDay } from "@/lib/calendar-date";
+import type { Meal } from "../monthly-attendance/attendance-rules";
 import { MemberDashboardRefresh } from "./member-dashboard-refresh";
 
 const mealWindows = {
@@ -65,7 +65,7 @@ function baghdadNow(now: Date) {
 
 function chooseWindow(today: string, minuteOfDay: number) {
   if (minuteOfDay >= mealWindows.breakfast.start || minuteOfDay < mealWindows.lunch.start) {
-    const date = minuteOfDay >= mealWindows.breakfast.start ? shiftDay(today, 1) : today;
+    const date = minuteOfDay >= mealWindows.breakfast.start ? shiftCalendarDay(today, 1) : today;
     return { meal: "breakfast" as const, date, title: date === today ? "This Morning’s Breakfast" : "Tomorrow’s Breakfast" };
   }
   return minuteOfDay < mealWindows.dinner.start
@@ -102,8 +102,6 @@ async function MemberDashboardContent() {
   const current = baghdadNow(new Date());
   const selected = chooseWindow(current.today, current.minuteOfDay);
 
-  // Existing read-only RPC already used by /dashboard/today-attendance.
-  // It returns today's Breakfast/Lunch/Dinner and tomorrow's Breakfast.
   const { data, error } = await supabase.rpc("get_gpp_member_attendance");
   if (error || !Array.isArray(data)) {
     console.error("Member dashboard attendance error:", error?.message);
@@ -131,7 +129,6 @@ async function MemberDashboardContent() {
           <p>Review company attendance for the current meal window.</p>
           <p className="flex items-center gap-2"><Clock3 size={16} aria-hidden="true" /> {current.clock} · Baghdad</p>
         </div>
-        <Link href="/dashboard/today-attendance" className="work-button">All Meals</Link>
       </header>
 
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">

@@ -1,10 +1,19 @@
+
 "use client";
 
 import { useActionState, useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Search } from "lucide-react";
 
-import { PageHeading, SummaryStrip } from "@/components/page-heading";
-import { ActionFeedback } from "@/components/action-feedback";
+import {
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Search,
+  Trash2,
+  X,
+  RotateCcw,
+  Check,
+} from "lucide-react";
 
 import {
   createCompany,
@@ -12,212 +21,757 @@ import {
   setCompanyStatus,
   type CompanyActionState,
 } from "./actions";
-import styles from "./directory.module.css";
+
+import {
+  addCompanyGroup,
+  changeCompanyGroup,
+  deleteUnusedCompany,
+  type ExtraActionState,
+} from "./company-extras-actions";
+
+export type Group = {
+  id: string;
+  name: string;
+  enabled: boolean;
+};
 
 export type Company = {
   id: string;
   name: string;
   is_active: boolean;
   created_at: string;
+  groups: Group[];
 };
 
-const initialState: CompanyActionState = { success: false, message: "" };
+export type CategoryOption = {
+  id: string;
+  name: string;
+};
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
+const originalState: CompanyActionState = {
+  success: false,
+  message: "",
+};
 
-function CreateCompanyForm() {
-  const [state, action, pending] = useActionState(createCompany, initialState);
+const extraState: ExtraActionState = {
+  success: false,
+  message: "",
+};
+
+const inputClass =
+  "w-full min-w-0 rounded-xl border border-slate-300 " +
+  "bg-white px-3 py-2.5 text-base text-slate-900 " +
+  "outline-none focus:border-emerald-600 " +
+  "focus:ring-2 focus:ring-emerald-100";
+
+const primaryButton =
+  "inline-flex min-h-11 items-center justify-center gap-2 " +
+  "rounded-xl bg-emerald-800 px-4 py-2 text-sm " +
+  "font-semibold text-white hover:bg-emerald-900 " +
+  "disabled:opacity-50";
+
+const softButton =
+  "inline-flex min-h-10 items-center justify-center gap-2 " +
+  "rounded-xl border border-slate-200 bg-white " +
+  "px-3 py-2 text-sm font-semibold text-slate-700 " +
+  "hover:bg-slate-50 disabled:opacity-50";
+
+function Feedback({
+  state,
+}: {
+  state: ExtraActionState;
+}) {
+  if (!state.message) return null;
 
   return (
-    <form action={action} className={styles.form}>
-      <h2 className={styles.panelTitle}>Add New Company</h2>
-      <div className={styles.field}>
-        <label htmlFor="company-name" className={styles.fieldLabel}>Company Name</label>
+    <p
+      role="status"
+      className={
+        "mt-2 text-sm " +
+        (state.success
+          ? "text-emerald-700"
+          : "text-red-700")
+      }
+    >
+      {state.message}
+    </p>
+  );
+}
+
+function NewCompany() {
+  const [state, action, pending] = useActionState(
+    createCompany,
+    originalState
+  );
+
+  return (
+    <form
+      action={action}
+      className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 sm:p-5"
+    >
+      <h2 className="text-lg font-bold text-slate-900">
+        Add New Company
+      </h2>
+
+      <label
+        htmlFor="new-company"
+        className="mt-3 block text-sm font-semibold text-slate-700"
+      >
+        Company name
+      </label>
+
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         <input
-          id="company-name"
+          id="new-company"
           name="name"
-          className={styles.input}
-          dir="auto"
+          required
           minLength={2}
           maxLength={100}
-          aria-describedby="company-name-hint"
-          required
+          className={inputClass}
+          placeholder="Company name"
         />
-        <p id="company-name-hint" className={styles.helper}>Company names must be unique.</p>
+
+        <button
+          disabled={pending}
+          className={primaryButton}
+          type="submit"
+        >
+          <Plus size={17} />
+          {pending ? "Adding..." : "Add Company"}
+        </button>
       </div>
-      <ActionFeedback message={state.message} success={state.success} />
-      <button type="submit" disabled={pending} className="work-button work-primary">
-        {pending ? "Adding Company..." : "Add Company"}
-      </button>
+
+      {state.message && (
+        <p
+          role="status"
+          className={
+            "mt-2 text-sm " +
+            (state.success
+              ? "text-emerald-700"
+              : "text-red-700")
+          }
+        >
+          {state.message}
+        </p>
+      )}
+
+      <p className="mt-2 text-xs text-slate-500">
+        New companies receive Iraqi and Pakistani groups
+        automatically if the category SQL migration is installed.
+      </p>
     </form>
   );
 }
 
-function CompanyRow({ company }: { company: Company }) {
-  const [editing, setEditing] = useState(false);
-  const [nameState, nameAction, namePending] = useActionState(updateCompany, initialState);
-  const [statusState, statusAction, statusPending] = useActionState(setCompanyStatus, initialState);
-  const editorId = `company-editor-${company.id}`;
-  const nameId = `company-name-${company.id}`;
-  const Chevron = editing ? ChevronUp : ChevronDown;
+function GroupChip({
+  companyId,
+  group,
+}: {
+  companyId: string;
+  group: Group;
+}) {
+  const [state, action, pending] = useActionState(
+    changeCompanyGroup,
+    extraState
+  );
 
   return (
-    <li className={styles.record}>
-      <div className={`${styles.row} ${styles.companyRow}`}>
-        <h3 className={styles.identity}><bdi>{company.name}</bdi></h3>
-        <p className={styles.meta}>
-          <span className="md:sr-only">Created </span>
-          <time dateTime={company.created_at}>{dateFormat.format(new Date(company.created_at))}</time>
-        </p>
-        <span className={styles.status} data-active={company.is_active}>
-          {company.is_active ? "Active" : "Inactive"}
-        </span>
+    <div className="min-w-0">
+      <form action={action}>
+        <input
+          type="hidden"
+          name="company_id"
+          value={companyId}
+        />
+
+        <input
+          type="hidden"
+          name="group_id"
+          value={group.id}
+        />
+
+        <input
+          type="hidden"
+          name="enabled"
+          value={group.enabled ? "false" : "true"}
+        />
+
         <button
-          type="button"
-          className={`work-button ${styles.rowAction}`}
-          aria-expanded={editing}
-          aria-controls={editorId}
-          onClick={() => setEditing(!editing)}
+          type="submit"
+          disabled={pending}
+          className={
+            "inline-flex min-h-10 items-center gap-2 " +
+            "rounded-xl border px-3 py-2 text-sm " +
+            "font-semibold disabled:opacity-50 " +
+            (group.enabled
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-red-50"
+              : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-emerald-50")
+          }
         >
-          Manage <span className="sr-only"><bdi>{company.name}</bdi></span>
-          <Chevron size={16} aria-hidden="true" />
+          {group.enabled ? (
+            <X size={15} />
+          ) : (
+            <RotateCcw size={15} />
+          )}
+
+          {group.name}
         </button>
-      </div>
-      <div id={editorId} className={styles.editor} hidden={!editing}>
-        <form action={nameAction} className={styles.form}>
-          <input type="hidden" name="companyId" value={company.id} />
-          <div className={styles.field}>
-            <label htmlFor={nameId} className={styles.fieldLabel}>Company Name</label>
-            <input
-              id={nameId}
-              key={company.name}
-              name="name"
-              defaultValue={company.name}
-              dir="auto"
-              minLength={2}
-              maxLength={100}
-              className={styles.input}
-              required
-            />
-          </div>
-          <ActionFeedback message={nameState.message} success={nameState.success} />
-          <button type="submit" disabled={namePending} className="work-button work-primary">
-            {namePending ? "Saving..." : "Save"}
-          </button>
-        </form>
-        <form action={statusAction} className={styles.form}>
-          <input type="hidden" name="companyId" value={company.id} />
-          <input type="hidden" name="isActive" value={company.is_active ? "false" : "true"} />
-          <button
-            type="submit"
-            disabled={statusPending}
-            className={`work-button ${company.is_active ? styles.danger : ""}`}
-          >
-            {statusPending ? "Updating..." : company.is_active ? "Deactivate Company" : "Activate Company"}
-          </button>
-          <ActionFeedback message={statusState.message} success={statusState.success} />
-        </form>
-      </div>
-    </li>
+      </form>
+
+      <Feedback state={state} />
+    </div>
   );
 }
 
-const filters = [["all", "All"], ["active", "Active"], ["inactive", "Inactive"]] as const;
+function GroupSettings({
+  company,
+  options,
+}: {
+  company: Company;
+  options: CategoryOption[];
+}) {
+  const [state, action, pending] = useActionState(
+    addCompanyGroup,
+    extraState
+  );
 
-export default function CompanyManager({ companies }: { companies: Company[] }) {
-  const [adding, setAdding] = useState(false);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<(typeof filters)[number][0]>("all");
-  const activeCount = companies.filter((company) => company.is_active).length;
-  const query = search.trim().toLowerCase();
+  const active = company.groups.filter(
+    (group) => group.enabled
+  );
 
-  const filteredCompanies = companies.filter((company) =>
-    company.name.toLowerCase().includes(query) &&
-    (filter === "all" || company.is_active === (filter === "active"))
+  const removed = company.groups.filter(
+    (group) => !group.enabled
   );
 
   return (
-    <div className={styles.page}>
-      <PageHeading
-        title="Companies"
-        description="Manage the companies served by the restaurant."
-        actions={
-          <button
-            type="button"
-            className="work-button work-primary"
-            aria-expanded={adding}
-            aria-controls="create-company"
-            onClick={() => setAdding(!adding)}
-          >
-            {adding ? <ChevronUp size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
-            Add Company
-          </button>
-        }
-      />
+    <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <h4 className="font-bold text-slate-900">
+        Attendance Groups
+      </h4>
 
-      <div id="create-company" hidden={!adding} className={`work-panel ${styles.formPanel}`}>
-        <CreateCompanyForm />
+      <p className="mt-1 text-xs text-slate-500">
+        Manage these groups only for {company.name}.
+        Removing a group hides it; past counts stay saved.
+      </p>
+
+      <p className="mt-4 text-sm font-semibold text-slate-700">
+        Active ({active.length})
+      </p>
+
+      <div className="mt-2 flex flex-wrap gap-2">
+        {active.map((group) => (
+          <GroupChip
+            key={group.id}
+            companyId={company.id}
+            group={group}
+          />
+        ))}
+
+        {active.length === 0 && (
+          <span className="text-sm text-red-700">
+            No active groups
+          </span>
+        )}
       </div>
 
-      <SummaryStrip items={[
-        { label: "Total companies", value: companies.length },
-        { label: "Active", value: activeCount },
-        { label: "Inactive", value: companies.length - activeCount },
-      ]} />
+      {removed.length > 0 && (
+        <>
+          <p className="mt-4 text-sm font-semibold text-slate-600">
+            Removed — click to restore
+          </p>
 
-      <section className={`work-panel ${styles.section}`} aria-labelledby="registered-companies">
-        <h2 id="registered-companies" className={styles.sectionTitle}>Registered Companies</h2>
-        <div className={styles.toolbar}>
-          <div className={styles.search}>
-            <Search size={17} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search companies"
-              aria-label="Search companies"
-              className={`${styles.input} ${styles.searchInput}`}
-            />
-          </div>
-          <div className={styles.filters} role="group" aria-label="Company status">
-            {filters.map(([value, label]) => (
-              <button
-                type="button"
-                key={value}
-                onClick={() => setFilter(value)}
-                aria-pressed={filter === value}
-                className="work-button"
-              >
-                {label}
-              </button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {removed.map((group) => (
+              <GroupChip
+                key={group.id}
+                companyId={company.id}
+                group={group}
+              />
             ))}
           </div>
-          <p className={styles.helper} role="status">
-            {filteredCompanies.length} {filteredCompanies.length === 1 ? "company" : "companies"} shown
+        </>
+      )}
+
+      <form action={action} className="mt-4 space-y-2">
+        <input
+          type="hidden"
+          name="company_id"
+          value={company.id}
+        />
+
+        <label
+          htmlFor={`group-${company.id}`}
+          className="block text-sm font-semibold text-slate-700"
+        >
+          Add another group
+        </label>
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            id={`group-${company.id}`}
+            name="group_name"
+            list={`group-options-${company.id}`}
+            required
+            minLength={2}
+            maxLength={40}
+            placeholder="e.g. Indian, Nepali, Contractor"
+            className={inputClass}
+          />
+
+          <datalist
+            id={`group-options-${company.id}`}
+          >
+            {options.map((option) => (
+              <option
+                key={option.id}
+                value={option.name}
+              />
+            ))}
+          </datalist>
+
+          <button
+            className={primaryButton}
+            disabled={pending}
+            type="submit"
+          >
+            <Plus size={17} />
+            {pending ? "Adding..." : "Add Group"}
+          </button>
+        </div>
+
+        <Feedback state={state} />
+      </form>
+    </section>
+  );
+}
+
+function CompanyCard({
+  company,
+  options,
+}: {
+  company: Company;
+  options: CategoryOption[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+
+  const [nameState, nameAction, namePending] =
+    useActionState(updateCompany, originalState);
+
+  const [statusState, statusAction, statusPending] =
+    useActionState(setCompanyStatus, originalState);
+
+  const [deleteState, deleteAction, deletePending] =
+    useActionState(deleteUnusedCompany, extraState);
+
+  const activeCount = company.groups.filter(
+    (group) => group.enabled
+  ).length;
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <Building2
+              size={20}
+              className="shrink-0 text-emerald-700"
+            />
+
+            <h3 className="break-words text-lg font-bold text-slate-900">
+              {company.name}
+            </h3>
+
+            <span
+              className={
+                "rounded-full px-2.5 py-1 text-xs font-bold " +
+                (company.is_active
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-slate-100 text-slate-600")
+              }
+            >
+              {company.is_active ? "Active" : "Inactive"}
+            </span>
+          </div>
+
+          <p className="mt-1 text-xs text-slate-500">
+            {activeCount} active attendance groups
           </p>
         </div>
 
-        {filteredCompanies.length ? (
-          <>
-            <div className={`${styles.listHeader} ${styles.companyRow}`} aria-hidden="true">
-              <span>Company</span><span>Created</span><span>Status</span><span>Actions</span>
-            </div>
-            <ul role="list">
-              {filteredCompanies.map((company) => <CompanyRow key={company.id} company={company} />)}
-            </ul>
-          </>
-        ) : (
-          <p className={styles.empty}>
-            <strong>No companies found</strong>
-            {companies.length ? "Try a different search or status." : "Add your first company to register it here."}
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={`company-${company.id}`}
+          className={softButton}
+        >
+          Manage
+
+          {open ? (
+            <ChevronUp size={17} />
+          ) : (
+            <ChevronDown size={17} />
+          )}
+        </button>
+      </div>
+
+      {open && (
+        <div
+          id={`company-${company.id}`}
+          className="space-y-4 border-t border-slate-100 p-4 sm:p-5"
+        >
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Rename company */}
+            <form
+              action={nameAction}
+              className="rounded-xl border border-slate-200 p-4"
+            >
+              <h4 className="font-bold text-slate-900">
+                Rename Company
+              </h4>
+
+              <input
+                type="hidden"
+                name="companyId"
+                value={company.id}
+              />
+
+              <label
+                htmlFor={`rename-${company.id}`}
+                className="mt-3 block text-sm font-semibold text-slate-700"
+              >
+                Company name
+              </label>
+
+              <input
+                id={`rename-${company.id}`}
+                name="name"
+                key={company.name}
+                defaultValue={company.name}
+                minLength={2}
+                maxLength={100}
+                required
+                className={`${inputClass} mt-2`}
+              />
+
+              <button
+                disabled={namePending}
+                type="submit"
+                className={`${primaryButton} mt-3`}
+              >
+                {namePending ? "Saving..." : "Save Name"}
+              </button>
+
+              {nameState.message && (
+                <p
+                  role="status"
+                  className={
+                    "mt-2 text-sm " +
+                    (nameState.success
+                      ? "text-emerald-700"
+                      : "text-red-700")
+                  }
+                >
+                  {nameState.message}
+                </p>
+              )}
+            </form>
+
+            {/* Deactivate or reactivate */}
+            <form
+              action={statusAction}
+              className="rounded-xl border border-slate-200 p-4"
+            >
+              <h4 className="font-bold text-slate-900">
+                Company Status
+              </h4>
+
+              <p className="mt-2 text-sm text-slate-600">
+                {company.is_active
+                  ? "Deactivate to stop new entries while keeping history."
+                  : "Activate to include the company in active attendance entry again."}
+              </p>
+
+              <input
+                type="hidden"
+                name="companyId"
+                value={company.id}
+              />
+
+              <input
+                type="hidden"
+                name="isActive"
+                value={company.is_active ? "false" : "true"}
+              />
+
+              <button
+                type="submit"
+                disabled={statusPending}
+                className={
+                  "mt-4 " +
+                  (company.is_active
+                    ? "inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 font-semibold text-amber-800"
+                    : primaryButton)
+                }
+              >
+                {statusPending
+                  ? "Updating..."
+                  : company.is_active
+                    ? "Deactivate Company"
+                    : "Reactivate Company"}
+              </button>
+
+              {statusState.message && (
+                <p
+                  role="status"
+                  className={
+                    "mt-2 text-sm " +
+                    (statusState.success
+                      ? "text-emerald-700"
+                      : "text-red-700")
+                  }
+                >
+                  {statusState.message}
+                </p>
+              )}
+            </form>
+          </div>
+
+          {/* Groups managed inside each company */}
+          <GroupSettings
+            company={company}
+            options={options}
+          />
+
+          {/* Guarded permanent deletion */}
+          <section className="rounded-xl border border-red-200 bg-red-50/50 p-4">
+            <button
+              type="button"
+              onClick={() => setShowDelete(!showDelete)}
+              className="inline-flex items-center gap-2 text-sm font-bold text-red-800"
+            >
+              <Trash2 size={17} />
+              Delete Company
+
+              {showDelete ? (
+                <ChevronUp size={16} />
+              ) : (
+                <ChevronDown size={16} />
+              )}
+            </button>
+
+            {showDelete && (
+              <form
+                action={deleteAction}
+                className="mt-3 space-y-3"
+              >
+                <p className="text-sm text-red-800">
+                  Permanent deletion is allowed only
+                  for companies with no operational
+                  records. Otherwise, use Deactivate
+                  Company.
+                </p>
+
+                <label
+                  htmlFor={`confirm-${company.id}`}
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Type <strong>{company.name}</strong> to confirm
+                </label>
+
+                <input
+                  id={`confirm-${company.id}`}
+                  name="confirm_name"
+                  value={confirmation}
+                  onChange={(e) =>
+                    setConfirmation(e.target.value)
+                  }
+                  className={inputClass}
+                  autoComplete="off"
+                />
+
+                <input
+                  type="hidden"
+                  name="company_id"
+                  value={company.id}
+                />
+
+                <button
+                  disabled={
+                    deletePending ||
+                    confirmation.trim() !== company.name
+                  }
+                  type="submit"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-40"
+                >
+                  <Trash2 size={16} />
+
+                  {deletePending
+                    ? "Deleting..."
+                    : "Permanently Delete"}
+                </button>
+
+                <Feedback state={deleteState} />
+              </form>
+            )}
+          </section>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default function CompanyManager({
+  companies,
+  categoryOptions,
+}: {
+  companies: Company[];
+  categoryOptions: CategoryOption[];
+}) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<
+    "all" | "active" | "inactive"
+  >("all");
+
+  const activeCount = companies.filter(
+    (company) => company.is_active
+  ).length;
+
+  const visible = companies.filter(
+    (company) =>
+      company.name
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()) &&
+      (filter === "all" ||
+        company.is_active === (filter === "active"))
+  );
+
+  return (
+    <main className="mx-auto max-w-7xl space-y-5 pb-10">
+      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-800 p-5 text-white sm:p-7">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-emerald-200">
+            Restaurant GPP
           </p>
+
+          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
+            Companies
+          </h1>
+
+          <p className="mt-2 text-sm text-emerald-100">
+            Manage companies and their attendance groups
+            in one place.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAdd(!showAdd)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-emerald-900"
+        >
+          <Plus size={18} />
+          {showAdd ? "Close" : "Add Company"}
+        </button>
+      </header>
+
+      {showAdd && <NewCompany />}
+
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {[
+          { label: "All", value: companies.length },
+          { label: "Active", value: activeCount },
+          {
+            label: "Inactive",
+            value: companies.length - activeCount,
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="rounded-xl border border-slate-200 bg-white p-3 sm:p-5"
+          >
+            <p className="text-xs text-slate-500 sm:text-sm">
+              {item.label}
+            </p>
+
+            <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <Search
+            size={18}
+            className="text-emerald-700"
+          />
+
+          <input
+            value={search}
+            onChange={(e) =>
+              setSearch(e.target.value)
+            }
+            type="search"
+            placeholder="Search companies..."
+            aria-label="Search companies"
+            className="min-w-0 w-full rounded-lg bg-slate-50 px-3 py-2 text-base outline-none"
+          />
+        </label>
+
+        <div
+          className="flex gap-2"
+          role="group"
+          aria-label="Company status filter"
+        >
+          {(["all", "active", "inactive"] as const).map(
+            (value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setFilter(value)}
+                aria-pressed={filter === value}
+                className={
+                  "rounded-lg px-3 py-2 text-sm font-semibold capitalize " +
+                  (filter === value
+                    ? "bg-emerald-800 text-white"
+                    : "bg-slate-100 text-slate-700")
+                }
+              >
+                {value}
+              </button>
+            )
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {visible.map((company) => (
+          <CompanyCard
+            key={company.id}
+            company={company}
+            options={categoryOptions}
+          />
+        ))}
+
+        {visible.length === 0 && (
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+            No companies match your search.
+          </div>
         )}
-      </section>
-    </div>
+      </div>
+
+      <p className="flex items-start gap-2 text-xs text-slate-500">
+        <Check
+          size={15}
+          className="shrink-0"
+        />
+        Removed attendance groups and inactive companies
+        keep their existing history.
+      </p>
+    </main>
   );
 }

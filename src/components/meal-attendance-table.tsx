@@ -1,4 +1,4 @@
-import type { Meal } from "@/app/dashboard/attendance/monthly/attendance-rules";
+import type { Meal } from "@/app/dashboard/monthly-attendance/attendance-rules";
 
 export type AttendanceRow = {
   attendance_date: string;
@@ -33,16 +33,14 @@ export function attendanceTotals(rows: AttendanceRow[]) {
 }
 
 export function MealAttendanceTable({
-  titleId, descriptionId, rows, totals,
+  titleId, rows,
 }: {
   titleId: string;
-  descriptionId?: string;
   rows: AttendanceRow[];
-  totals?: ReturnType<typeof attendanceTotals>;
 }) {
   const numberCell = "px-2 py-2.5 text-end [overflow-wrap:anywhere] sm:px-4";
   return (
-    <table aria-labelledby={titleId} aria-describedby={descriptionId} className="meal-ledger w-full table-fixed border-collapse text-sm tabular-nums">
+    <table aria-labelledby={titleId} className="meal-ledger w-full table-fixed border-collapse text-sm tabular-nums">
       <colgroup><col className="w-[46%]" /><col className="w-[27%]" /><col className="w-[27%]" /></colgroup>
       <thead className="border-b border-slate-200 bg-slate-100 text-xs text-slate-700 sm:text-sm">
         <tr>
@@ -69,15 +67,6 @@ export function MealAttendanceTable({
           </tr>
         ))}
       </tbody>
-      {totals && (
-        <tfoot className="border-t border-emerald-700 bg-emerald-50 font-bold text-emerald-950">
-          <tr>
-            <th scope="row" className="px-3 py-2.5 text-start sm:px-4">Recorded total</th>
-            <td className={numberCell}>{formatAttendanceCount(totals.iraqi)}</td>
-            <td className={numberCell}>{formatAttendanceCount(totals.pakistani)}</td>
-          </tr>
-        </tfoot>
-      )}
     </table>
   );
 }

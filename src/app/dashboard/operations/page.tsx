@@ -7,6 +7,7 @@ import { connection } from "next/server";
 
 import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
 
+import { monthlyAttendanceHref } from "../monthly-attendance/attendance-rules";
 import styles from "../purchases/transactions.module.css";
 
 import { createClient } from "@/lib/supabase/server";
@@ -219,7 +220,7 @@ async function OperationsContent({
               <h2 id="attendance-check-heading">Attendance Completeness</h2>
               <p>Each active company needs Iraqi and Pakistani counts for every meal.</p>
             </div>
-            <Link href={`/dashboard/attendance?date=${selectedDate}`} className="work-button">
+            <Link href={monthlyAttendanceHref(selectedDate)} className="work-button">
               Open Attendance <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </header>
@@ -267,7 +268,7 @@ async function OperationsContent({
                       <td><AttendanceStatus savedRows={row.saved_rows} /></td>
                       <td>
                         <Link
-                          href={`/dashboard/attendance?date=${selectedDate}&meal=${row.meal}`}
+                          href={monthlyAttendanceHref(selectedDate, row.meal)}
                           className={styles.tableLink}
                         >
                           {row.saved_rows === 2 ? "Review" : "Enter"}
