@@ -1,4 +1,4 @@
-
+import { PageHeading } from "@/components/page-heading";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
@@ -10,6 +10,8 @@ import CorrectionsManager, {
   type CorrectionConsumption,
   type AuditEntry,
 } from "./corrections-manager";
+
+import styles from "../purchases/transactions.module.css";
 
 async function CorrectionsContent() {
   await connection();
@@ -62,9 +64,9 @@ async function CorrectionsContent() {
     });
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-        Unable to load correction records.
-        Check the Step 14 SQL and database permissions.
+      <div className={styles.stack}>
+        <PageHeading title="Corrections & Audit" />
+        <p className={styles.notice} data-tone="error" role="alert">Unable to load correction records.</p>
       </div>
     );
   }
@@ -165,10 +167,9 @@ async function CorrectionsContent() {
 
 function CorrectionsLoading() {
   return (
-    <div className="space-y-5">
-      <div className="h-10 w-64 animate-pulse rounded-xl bg-slate-200" />
-      <div className="h-32 animate-pulse rounded-2xl bg-slate-100" />
-      <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+    <div className={styles.stack}>
+      <PageHeading title="Corrections & Audit" />
+      <p className={`work-panel ${styles.empty}`} role="status">Loading correction records and audit history…</p>
     </div>
   );
 }

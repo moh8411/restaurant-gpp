@@ -1,24 +1,8 @@
-
 import Link from "next/link";
-
-import {
-  AlertTriangle,
-  ArrowRight,
-  Building2,
-  CalendarDays,
-  ChefHat,
-  Moon,
-  Package,
-  PackageX,
-  Receipt,
-  ShoppingCart,
-  Sun,
-  Sunrise,
-  UsersRound,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-
+import type { ReactNode } from "react";
+import { AlertTriangle, ArrowUpRight, ChefHat, Moon, Sun, Sunrise } from "lucide-react";
+import { PageHeading, SummaryStrip } from "@/components/page-heading";
+import { displayUnit, formatDecimal as formatNumber } from "@/lib/format-numbers";
 import type { ReportsData } from "./reports/reports-dashboard";
 
 export type DashboardStockItem = {
@@ -39,877 +23,191 @@ type Props = {
   activeCompanies: number;
 };
 
-// Format database amounts without rounding them
-// through JavaScript floating-point calculations.
-function formatNumber(
-  value: string | number,
-  minimumDecimals = 0
-) {
-  const text = String(value);
+const fullDate = new Intl.DateTimeFormat("en-US", {
+  weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Baghdad",
+});
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  day: "2-digit", month: "short", timeZone: "UTC",
+});
 
-  if (!/^-?\d+(?:\.\d+)?$/.test(text)) {
-    return text;
-  }
-
-  const negative = text.startsWith("-");
-  const unsigned = negative ? text.slice(1) : text;
-
-  const [whole, fraction = ""] = unsigned.split(".");
-
-  const formattedWhole =
-    BigInt(whole).toLocaleString("en-US");
-
-  const decimals = fraction
-    .replace(/0+$/, "")
-    .padEnd(minimumDecimals, "0");
-
-  return `${negative ? "-" : ""}${formattedWhole}${decimals ? `.${decimals}` : ""
-    }`;
-}
-
-function displayUnit(unit: string) {
-  return unit === "l" ? "L" : unit;
-}
-
-function formatFullDate(date: string) {
-  return new Date(`${date}T12:00:00Z`)
-    .toLocaleDateString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "Asia/Baghdad",
-    });
-}
-
-function formatShortDate(date: string) {
-  return new Date(`${date}T12:00:00Z`)
-    .toLocaleDateString("en-US", {
-      day: "2-digit",
-      month: "short",
-      timeZone: "UTC",
-    });
-}
-
-// ==========================================
-// REUSABLE DASHBOARD METRIC
-// ==========================================
-
-function MetricTile({
-  label,
-  value,
-  description,
-  href,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
+function LedgerSection({ title, actions, children }: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md sm:p-5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-slate-500">
-          {label}
-        </p>
-
-        <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-800">
-          <Icon size={19} />
-        </div>
-      </div>
-
-      <p className="mt-3 break-words text-2xl font-bold text-slate-900 sm:text-3xl">
-        {value}
-      </p>
-
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">
-          {description}
-        </p>
-
-        <ArrowRight
-          size={16}
-          className="shrink-0 text-slate-400 transition group-hover:translate-x-1 group-hover:text-emerald-700"
-        />
-      </div>
-    </Link>
-  );
-}
-
-// ==========================================
-// SEVEN-DAY ATTENDANCE CHART
-// ==========================================
-
-function AttendanceChart({
-  daily,
-}: {
-  daily: ReportsData["daily"];
-}) {
-  const maximum = Math.max(
-    1,
-    ...daily.map((day) => day.total)
-  );
-
-  const totalVisits = daily.reduce(
-    (sum, day) => sum + day.total,
-    0
-  );
-
-  return (
-    <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">
-            Seven-Day Attendance
-          </h2>
-
-          <p className="mt-1 text-xs text-slate-500">
-            Saved meal visits over the last seven days
-          </p>
-        </div>
-
-        <div className="text-right">
-          <p className="text-xs text-slate-500">
-            Total Visits
-          </p>
-
-          <p className="text-xl font-bold text-emerald-900">
-            {formatNumber(totalVisits)}
-          </p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-4 text-xs text-slate-600">
-        {[
-          ["Breakfast", "bg-emerald-800"],
-          ["Lunch", "bg-emerald-400"],
-          ["Dinner", "bg-amber-400"],
-        ].map(([label, color]) => (
-          <div
-            key={label}
-            className="flex items-center gap-2"
-          >
-            <span
-              className={`h-3 w-3 rounded ${color}`}
-            />
-            {label}
-          </div>
-        ))}
-      </div>
-
-      <div className="space-y-4">
-        {daily.map((day) => {
-          const total = day.total;
-          const hasRecords = day.entry_count > 0;
-
-          const barWidth =
-            total > 0
-              ? (total / maximum) * 100
-              : 0;
-
-          return (
-            <div
-              key={day.date}
-              className="grid grid-cols-[57px_minmax(0,1fr)_47px] items-center gap-3"
-            >
-              <span className="text-xs font-medium text-slate-500">
-                {formatShortDate(day.date)}
-              </span>
-
-              <div className="h-6 overflow-hidden rounded-lg bg-slate-100">
-                <div
-                  className="flex h-full"
-                  style={{
-                    width: `${barWidth}%`,
-                  }}
-                >
-                  <div
-                    className="bg-emerald-800"
-                    style={{
-                      width: `${total > 0
-                          ? (day.breakfast / total) * 100
-                          : 0
-                        }%`,
-                    }}
-                  />
-
-                  <div
-                    className="bg-emerald-400"
-                    style={{
-                      width: `${total > 0
-                          ? (day.lunch / total) * 100
-                          : 0
-                        }%`,
-                    }}
-                  />
-
-                  <div
-                    className="bg-amber-400"
-                    style={{
-                      width: `${total > 0
-                          ? (day.dinner / total) * 100
-                          : 0
-                        }%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <span className="text-right text-xs font-bold text-slate-700">
-                {hasRecords
-                  ? formatNumber(total)
-                  : "—"}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
-      <p className="text-xs text-slate-400">
-        A dash means no attendance records were saved
-        for that date. A recorded zero means zero
-        visits in the available records.
-      </p>
-
-      <Link
-        href="/dashboard/reports"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline"
-      >
-        Open Detailed Reports
-        <ArrowRight size={16} />
-      </Link>
+    <section className="work-panel overview-section">
+      <header className="overview-section-head">
+        <h2>{title}</h2>
+        {actions}
+      </header>
+      {children}
     </section>
   );
 }
 
-// ==========================================
-// MAIN DASHBOARD
-// ==========================================
-
-export default function DashboardOverview({
-  today,
-  todayReport,
-  weeklyReport,
-  inventory,
-  activeCompanies,
-}: Props) {
-  const todaySummary = todayReport.summary;
-  const weeklySummary = weeklyReport.summary;
-
-  const todayRow = todayReport.daily.find(
-    (row) => row.date === today
+function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link className="ledger-link" href={href}>
+      {children}<ArrowUpRight size={15} aria-hidden="true" />
+    </Link>
   );
+}
 
-  const attendanceSaved =
-    (todayRow?.entry_count ?? 0) > 0;
-
-  const meals = [
-    {
-      label: "Breakfast",
-      value: todayRow?.breakfast ?? 0,
-      icon: Sunrise,
-    },
-    {
-      label: "Lunch",
-      value: todayRow?.lunch ?? 0,
-      icon: Sun,
-    },
-    {
-      label: "Dinner",
-      value: todayRow?.dinner ?? 0,
-      icon: Moon,
-    },
-  ];
-
-  const activeItems = inventory.filter(
-    (item) => item.is_active
-  );
-
-  const outOfStock = activeItems.filter(
-    (item) => Number(item.remaining) <= 0
-  );
-
-  const lowStock = activeItems.filter(
-    (item) =>
-      Number(item.remaining) > 0 &&
-      item.is_low_stock
-  );
-
-  const stockAlerts = [
-    ...outOfStock,
-    ...lowStock,
-  ];
-
-  const stockAlertCount = stockAlerts.length;
-
-  const companyAttendance = [
-    ...todayReport.companies,
-  ]
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 6);
-
-  const consumptionToday =
-    todayReport.consumption.slice(0, 6);
-
-  const todaysReportLink =
-    `/dashboard/reports?from=${today}&to=${today}`;
+function AttendanceChart({ daily }: { daily: ReportsData["daily"] }) {
+  const maximum = Math.max(1, ...daily.map((day) => day.total));
+  const totalVisits = daily.reduce((sum, day) => sum + day.total, 0);
+  const series = [
+    { key: "breakfast", label: "Breakfast" },
+    { key: "lunch", label: "Lunch" },
+    { key: "dinner", label: "Dinner" },
+  ] as const;
 
   return (
-    <div className="space-y-6">
-      {/* Dashboard header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-emerald-700">
-            Restaurant GPP
-          </p>
-
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-            Dashboard Overview
-          </h1>
-
-          <div className="mt-2 flex items-center gap-2 text-sm text-slate-500">
-            <CalendarDays size={16} />
-            {formatFullDate(today)}
-          </div>
-        </div>
-
-        <Link
-          href={todaysReportLink}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:border-emerald-300"
-        >
-          View Today&apos;s Report
-          <ArrowRight size={16} />
-        </Link>
-      </div>
-
-      {/* Daily Food Consumption shortcut */}
-      <Link
-        href="/dashboard/consumption"
-        className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-900"
-      >
-        <ChefHat size={19} />
-        Record Daily Food Consumption
-      </Link>
-
-      {/* Main KPIs */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MetricTile
-          label="Today's Meal Visits"
-          value={formatNumber(
-            todaySummary.total_visits
-          )}
-          description={
-            attendanceSaved
-              ? "Recorded meal visits"
-              : "No attendance saved yet"
-          }
-          href="/dashboard/attendance"
-          icon={UsersRound}
-        />
-
-        <MetricTile
-          label="Today's Purchases"
-          value={`${formatNumber(
-            todaySummary.total_iqd_equivalent
-          )} IQD`}
-          description="Purchase spending in IQD equivalent"
-          href="/dashboard/purchases"
-          icon={Wallet}
-        />
-
-        <MetricTile
-          label="Active Companies"
-          value={formatNumber(activeCompanies)}
-          description="Companies currently active"
-          href="/dashboard/companies"
-          icon={Building2}
-        />
-
-        <MetricTile
-          label="Inventory Alerts"
-          value={formatNumber(stockAlertCount)}
-          description={`${outOfStock.length} out · ${lowStock.length} low`}
-          href="/dashboard/inventory"
-          icon={AlertTriangle}
-        />
-      </div>
-
-      {/* Today's meal attendance */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Today&apos;s Meal Attendance
-            </h2>
-
-            <p className="mt-1 text-xs text-slate-500">
-              Based on saved attendance records
-            </p>
-          </div>
-
-          <Link
-            href={`/dashboard/attendance?date=${today}&meal=breakfast`}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-800 hover:underline"
-          >
-            Enter Attendance
-            <ArrowRight size={16} />
-          </Link>
-        </div>
-
-        {!attendanceSaved && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            No attendance has been recorded for today.
-            The displayed zeros are not confirmed
-            attendance counts.
-          </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-3">
-          {meals.map((meal) => {
-            const Icon = meal.icon;
-
-            return (
-              <div
-                key={meal.label}
-                className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5"
-              >
-                <div className="flex items-center gap-2 text-emerald-700">
-                  <Icon size={18} />
-                  <span className="text-xs font-semibold text-slate-600">
-                    {meal.label}
-                  </span>
+    <LedgerSection title="Seven-Day Attendance" actions={<SectionLink href="/dashboard/reports">Open Detailed Reports</SectionLink>}>
+      {daily.length === 0 ? <p className="ledger-note">No attendance records for this period.</p> : (
+        <div className="overview-chart">
+          <p><strong>{formatNumber(totalVisits)}</strong> meal visits</p>
+          <ul aria-label="Chart legend" className="overview-chart-legend">
+            {series.map(({ key, label }) => <li key={key}><span data-meal={key} />{label}</li>)}
+          </ul>
+          <ol className="overview-chart-rows">
+            {daily.map((day) => (
+              <li key={day.date}>
+                <time dateTime={day.date}>{shortDate.format(new Date(day.date + "T12:00:00Z"))}</time>
+                <div className="overview-chart-track" aria-hidden="true">
+                  {series.map(({ key }) => (
+                    <span key={key} data-meal={key} style={{ width: (day[key] / maximum) * 100 + "%" }} />
+                  ))}
                 </div>
-
-                <p className="mt-3 text-2xl font-bold text-slate-900 sm:text-3xl">
-                  {formatNumber(meal.value)}
-                </p>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Meal visits
-                </p>
-              </div>
-            );
-          })}
+                <span className="sr-only">
+                  {day.entry_count > 0 ? series.map(({ key, label }) => label + " " + formatNumber(day[key])).join(", ") : "No saved attendance"}
+                </span>
+                <strong>{day.entry_count > 0 ? formatNumber(day.total) : "—"}</strong>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-slate-600">A dash means no counts were saved for that date.</p>
         </div>
-      </section>
+      )}
+    </LedgerSection>
+  );
+}
 
-      {/* Nationality and financial breakdown */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <UsersRound
-              size={21}
-              className="text-emerald-700"
-            />
+export default function DashboardOverview({ today, todayReport, weeklyReport, inventory, activeCompanies }: Props) {
+  const todaySummary = todayReport.summary;
+  const weeklySummary = weeklyReport.summary;
+  const todayRow = todayReport.daily.find((row) => row.date === today);
+  const attendanceSaved = (todayRow?.entry_count ?? 0) > 0;
+  const meals = [
+    { label: "Breakfast", value: todayRow?.breakfast ?? 0, icon: Sunrise },
+    { label: "Lunch", value: todayRow?.lunch ?? 0, icon: Sun },
+    { label: "Dinner", value: todayRow?.dinner ?? 0, icon: Moon },
+  ];
+  const activeItems = inventory.filter((item) => item.is_active);
+  const outOfStock = activeItems.filter((item) => Number(item.remaining) <= 0);
+  const lowStock = activeItems.filter((item) => Number(item.remaining) > 0 && item.is_low_stock);
+  const stockAlerts = [...outOfStock, ...lowStock];
+  const companyAttendance = [...todayReport.companies].sort((a, b) => b.total - a.total).slice(0, 6);
+  const consumption = todayReport.consumption.slice(0, 6);
+  const todaysReportLink = `/dashboard/reports?from=${today}&to=${today}`;
+  const serviceMetrics = [
+    { label: "Today's Meal Visits", value: formatNumber(todaySummary.total_visits), href: "/dashboard/attendance" },
+    { label: "Today's Purchases", value: formatNumber(todaySummary.total_iqd_equivalent) + " IQD", href: "/dashboard/purchases" },
+    { label: "Active Companies", value: formatNumber(activeCompanies), href: "/dashboard/companies" },
+    { label: "Inventory Alerts", value: formatNumber(stockAlerts.length), href: "/dashboard/inventory" },
+  ];
 
-            <h2 className="font-bold text-slate-900">
-              Nationality Breakdown
-            </h2>
-          </div>
+  return (
+    <div className="operations-page overview">
+      <PageHeading title="Dashboard Overview"
+        description={<time dateTime={today}>{fullDate.format(new Date(today + "T12:00:00Z"))}</time>}
+        actions={<>
+          <Link className="work-button work-primary" href="/dashboard/consumption"><ChefHat size={17} aria-hidden="true" /> Record Food Consumption</Link>
+          <Link className="work-button" href={todaysReportLink}>View Today’s Report</Link>
+        </>}
+      />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs text-slate-500">
-                Iraqi Visits
-              </p>
+      <SummaryStrip items={serviceMetrics.map(({ label, value, href }) => ({
+        label, value: <Link className="overview-metric" href={href} aria-label={label + ": " + value}>
+          {value}<ArrowUpRight size={17} aria-hidden="true" />
+        </Link>,
+      }))} />
 
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {formatNumber(
-                  todaySummary.iraqi_visits
-                )}
-              </p>
-            </div>
+      <div className="overview-columns">
+        <LedgerSection title="Today's Meal Attendance"
+          actions={<SectionLink href={`/dashboard/attendance?date=${today}&meal=breakfast`}>Enter Attendance</SectionLink>}>
+          {!attendanceSaved && <p className="ledger-notice">Today’s meal counts are pending. Displayed zeros are unconfirmed.</p>}
+          <dl className="overview-rows">
+            {meals.map(({ label, value, icon: Icon }) => (
+              <div key={label}><dt><Icon size={17} aria-hidden="true" />{label}</dt><dd>{formatNumber(value)}</dd></div>
+            ))}
+            <div className="overview-subtotal"><dt>Iraqi Visits</dt><dd>{formatNumber(todaySummary.iraqi_visits)}</dd></div>
+            <div className="overview-subtotal"><dt>Pakistani Visits</dt><dd>{formatNumber(todaySummary.pakistani_visits)}</dd></div>
+          </dl>
+          <p className="ledger-note">Each meal visit is counted separately.</p>
+        </LedgerSection>
 
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs text-slate-500">
-                Pakistani Visits
-              </p>
-
-              <p className="mt-2 text-2xl font-bold text-slate-900">
-                {formatNumber(
-                  todaySummary.pakistani_visits
-                )}
-              </p>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-500">
-            These are meal visits, not unique people.
-            One person attending three meals
-            is counted three times.
+        <LedgerSection title="Inventory Alerts" actions={<SectionLink href="/dashboard/inventory">Open Inventory</SectionLink>}>
+          <p className="ledger-note overview-alert-line"><AlertTriangle size={17} aria-hidden="true" />
+            {outOfStock.length} out of stock, {lowStock.length} low stock
           </p>
-        </section>
-
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <ShoppingCart
-              size={21}
-              className="text-emerald-700"
-            />
-
-            <h2 className="font-bold text-slate-900">
-              Today&apos;s Purchase Spending
-            </h2>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-slate-500">
-                IQD Bills
-              </span>
-
-              <span className="font-bold text-slate-900">
-                {formatNumber(
-                  todaySummary.purchases_iqd
-                )}{" "}
-                IQD
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-slate-500">
-                USD Bills
-              </span>
-
-              <span className="font-bold text-slate-900">
-                ${formatNumber(
-                  todaySummary.purchases_usd,
-                  2
-                )}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm text-slate-500">
-                Number of Bills
-              </span>
-
-              <span className="font-bold text-slate-900">
-                {formatNumber(
-                  todaySummary.bill_count
-                )}
-              </span>
-            </div>
-
-            <div className="border-t border-slate-100 pt-3">
-              <p className="text-xs text-slate-500">
-                Total IQD Equivalent
-              </p>
-
-              <p className="mt-1 break-words text-xl font-bold text-emerald-900">
-                {formatNumber(
-                  todaySummary.total_iqd_equivalent
-                )}{" "}
-                IQD
-              </p>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-500">
-            Uses the saved exchange rate from
-            each USD bill. Purchases are not
-            the same as consumed food costs.
-          </p>
-        </section>
-      </div>
-
-      {/* Weekly trend and stock alerts */}
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-        <AttendanceChart
-          daily={weeklyReport.daily}
-        />
-
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-bold text-slate-900">
-                Inventory Alerts
-              </h2>
-
-              <p className="mt-1 text-xs text-slate-500">
-                Current stock balances
-              </p>
-            </div>
-
-            <PackageX
-              size={22}
-              className="text-red-600"
-            />
-          </div>
-
-          {inventory.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-              No food items registered yet.
-            </p>
-          ) : stockAlerts.length === 0 ? (
-            <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
-              No active food items are currently
-              below their stock thresholds.
-            </p>
-          ) : (
-            <div className="space-y-3">
+          {stockAlerts.length === 0 ? <p className="ledger-note">
+            {inventory.length ? "All active items are above their stock thresholds." : "No food items registered yet."}
+          </p> : (
+            <ul className="overview-rows">
               {stockAlerts.slice(0, 6).map((item) => {
-                const isOut =
-                  Number(item.remaining) <= 0;
-
+                const out = Number(item.remaining) <= 0;
                 return (
-                  <div
-                    key={item.food_item_id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
-                  >
-                    <div className="min-w-0">
-                      <p
-                        lang="ar"
-                        dir="rtl"
-                        className="font-bold text-slate-900"
-                      >
-                        {item.name_ar}
-                      </p>
-
-                      <p className={`mt-1 text-xs font-semibold ${isOut
-                          ? "text-red-700"
-                          : "text-amber-700"
-                        }`}>
-                        {isOut
-                          ? "Out of Stock"
-                          : "Low Stock"}
-                      </p>
-                    </div>
-
-                    <div className="shrink-0 text-right">
-                      <p className="font-bold text-slate-800">
-                        {formatNumber(
-                          item.remaining
-                        )}{" "}
-                        {displayUnit(
-                          item.stock_unit
-                        )}
-                      </p>
-
-                      <p className="mt-1 text-xs text-slate-500">
-                        Alert:{" "}
-                        {formatNumber(
-                          item.low_stock_threshold
-                        )}
-                      </p>
-                    </div>
-                  </div>
+                  <li key={item.food_item_id}>
+                    <div><bdi lang="ar">{item.name_ar}</bdi><small className={out ? "text-red-800" : "text-amber-800"}>{out ? "Out of stock" : "Low stock"}</small></div>
+                    <div><strong>{formatNumber(item.remaining)} {displayUnit(item.stock_unit)}</strong><small>Threshold {formatNumber(item.low_stock_threshold)}</small></div>
+                  </li>
                 );
               })}
-
-              {stockAlerts.length > 6 && (
-                <p className="text-xs text-slate-500">
-                  +{stockAlerts.length - 6} more
-                  items need attention.
-                </p>
-              )}
-            </div>
+            </ul>
           )}
+          {stockAlerts.length > 6 && <p className="ledger-note">{stockAlerts.length - 6} more items need attention.</p>}
+        </LedgerSection>
 
-          <Link
-            href="/dashboard/inventory"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline"
-          >
-            Open Inventory
-            <ArrowRight size={16} />
-          </Link>
-        </section>
+        <AttendanceChart daily={weeklyReport.daily} />
+        <LedgerSection title="Today's Purchase Spending" actions={<SectionLink href="/dashboard/purchases">New Purchase</SectionLink>}>
+          <dl className="overview-rows">
+            <div><dt>IQD Bills</dt><dd>{formatNumber(todaySummary.purchases_iqd)} IQD</dd></div>
+            <div><dt>USD Bills</dt><dd>${formatNumber(todaySummary.purchases_usd, 2)}</dd></div>
+            <div><dt>Number of Bills</dt><dd>{formatNumber(todaySummary.bill_count)}</dd></div>
+            <div className="overview-subtotal"><dt>Total IQD Equivalent</dt><dd>{formatNumber(todaySummary.total_iqd_equivalent)} IQD</dd></div>
+          </dl>
+          <p className="ledger-note">Uses the exchange rate saved on each USD bill.</p>
+        </LedgerSection>
+
+        <LedgerSection title="Today's Company Attendance" actions={<SectionLink href="/dashboard/attendance">Open Attendance</SectionLink>}>
+          {companyAttendance.length === 0 ? <p className="ledger-note">No company attendance recorded today.</p> : (
+            <ul className="overview-rows">{companyAttendance.map((company) => (
+              <li key={company.company_id}>
+                <div><bdi>{company.name}</bdi><small>Iraqi {formatNumber(company.iraqi)}, Pakistani {formatNumber(company.pakistani)}</small></div>
+                <strong>{formatNumber(company.total)}</strong>
+              </li>
+            ))}</ul>
+          )}
+        </LedgerSection>
+        <LedgerSection title="Today's Food Consumption" actions={<SectionLink href="/dashboard/consumption">Open Consumption</SectionLink>}>
+          {consumption.length === 0 ? <p className="ledger-note">No food consumption recorded today.</p> : (
+            <ul className="overview-rows">{consumption.map((item) => (
+              <li key={item.food_item_id}><bdi lang="ar">{item.name_ar}</bdi><strong>{formatNumber(item.quantity)} {displayUnit(item.unit)}</strong></li>
+            ))}</ul>
+          )}
+          <p className="ledger-note">{formatNumber(todaySummary.consumption_count)} records</p>
+        </LedgerSection>
       </div>
 
-      {/* Company attendance and today's usage */}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Building2
-              size={21}
-              className="text-emerald-700"
-            />
-
-            <h2 className="font-bold text-slate-900">
-              Today&apos;s Company Attendance
-            </h2>
-          </div>
-
-          {companyAttendance.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-              No company attendance has been
-              recorded today.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {companyAttendance.map((company) => (
-                <div
-                  key={company.company_id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold text-slate-900">
-                      {company.name}
-                    </p>
-
-                    <p className="mt-1 text-xs text-slate-500">
-                      Iraqi:{" "}
-                      {formatNumber(company.iraqi)}
-                      {" · "}
-                      Pakistani:{" "}
-                      {formatNumber(company.pakistani)}
-                    </p>
-                  </div>
-
-                  <p className="shrink-0 text-lg font-bold text-emerald-900">
-                    {formatNumber(company.total)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Link
-            href="/dashboard/attendance"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline"
-          >
-            Open Attendance
-            <ArrowRight size={16} />
-          </Link>
-        </section>
-
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <ChefHat
-                size={21}
-                className="text-emerald-700"
-              />
-
-              <h2 className="font-bold text-slate-900">
-                Today&apos;s Food Consumption
-              </h2>
-            </div>
-
-            <span className="text-xs font-semibold text-slate-500">
-              {formatNumber(
-                todaySummary.consumption_count
-              )}{" "}
-              records
-            </span>
-          </div>
-
-          {consumptionToday.length === 0 ? (
-            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-              No food consumption has been
-              recorded today.
-            </p>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {consumptionToday.map((item) => (
-                <div
-                  key={item.food_item_id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <p
-                    lang="ar"
-                    dir="rtl"
-                    className="font-semibold text-slate-900"
-                  >
-                    {item.name_ar}
-                  </p>
-
-                  <p className="shrink-0 text-sm font-bold text-amber-800">
-                    {formatNumber(
-                      item.quantity
-                    )}{" "}
-                    {displayUnit(item.unit)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Link
-            href="/dashboard/consumption"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 hover:underline"
-          >
-            Open Consumption
-            <ArrowRight size={16} />
-          </Link>
-        </section>
-      </div>
-
-      {/* Weekly overview */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2">
-          <Receipt
-            size={21}
-            className="text-emerald-700"
-          />
-
-          <h2 className="font-bold text-slate-900">
-            Last Seven Days at a Glance
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs text-slate-500">
-              Meal Visits
-            </p>
-
-            <p className="mt-2 text-xl font-bold text-slate-900">
-              {formatNumber(
-                weeklySummary.total_visits
-              )}
-            </p>
-          </div>
-
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs text-slate-500">
-              Purchase Bills
-            </p>
-
-            <p className="mt-2 text-xl font-bold text-slate-900">
-              {formatNumber(
-                weeklySummary.bill_count
-              )}
-            </p>
-          </div>
-
-          <div className="col-span-2 rounded-xl bg-slate-50 p-4 sm:col-span-1">
-            <p className="text-xs text-slate-500">
-              Purchase Spending
-            </p>
-
-            <p className="mt-2 break-words text-xl font-bold text-slate-900">
-              {formatNumber(
-                weeklySummary.total_iqd_equivalent
-              )}{" "}
-              IQD
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/dashboard/reports"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900"
-          >
-            <CalendarDays size={17} />
-            Detailed Reports
-          </Link>
-
-          <Link
-            href="/dashboard/purchases"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Package size={17} />
-            New Purchase
-          </Link>
-        </div>
-      </section>
+      <LedgerSection title="Last Seven Days at a Glance" actions={<SectionLink href="/dashboard/reports">Detailed Reports</SectionLink>}>
+        <SummaryStrip items={[
+          { label: "Meal Visits", value: formatNumber(weeklySummary.total_visits) },
+          { label: "Purchase Bills", value: formatNumber(weeklySummary.bill_count) },
+          { label: "Purchase Spending", value: formatNumber(weeklySummary.total_iqd_equivalent) + " IQD" },
+        ]} />
+      </LedgerSection>
     </div>
   );
 }

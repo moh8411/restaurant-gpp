@@ -9,6 +9,7 @@ import InventoryManager, {
   type InventoryItem,
   type InventoryAdjustment,
 } from "./inventory-manager";
+import styles from "./inventory.module.css";
 
 async function InventoryContent() {
   // Required because inventory and authentication
@@ -62,9 +63,9 @@ async function InventoryContent() {
     );
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-        Unable to load inventory.
-        Check the Step 9 Supabase SQL functions.
+      <div className={styles.notice} role="alert">
+        <h1>Unable to load inventory</h1>
+        <p>Check the Step 9 Supabase SQL functions.</p>
       </div>
     );
   }
@@ -77,7 +78,7 @@ async function InventoryContent() {
 
   if (!Array.isArray(rawInventory)) {
     return (
-      <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">
+      <div className={styles.notice} role="alert">
         Invalid inventory response from Supabase.
       </div>
     );
@@ -131,7 +132,7 @@ async function InventoryContent() {
       );
 
       return (
-        <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700">
+        <div className={styles.notice} role="alert">
           Unable to load inventory adjustment history.
         </div>
       );
@@ -160,20 +161,7 @@ async function InventoryContent() {
 
 function InventoryLoading() {
   return (
-    <div className="space-y-5">
-      <div className="h-9 w-60 animate-pulse rounded-xl bg-slate-200" />
-
-      <div className="grid grid-cols-3 gap-3">
-        {[1, 2, 3].map((number) => (
-          <div
-            key={number}
-            className="h-28 animate-pulse rounded-2xl bg-slate-100"
-          />
-        ))}
-      </div>
-
-      <div className="h-60 animate-pulse rounded-2xl bg-slate-100" />
-    </div>
+    <p className="work-panel p-4" role="status">Loading inventory…</p>
   );
 }
 

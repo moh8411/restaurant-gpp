@@ -1,16 +1,10 @@
-
 "use client";
 
-import { useActionState, useState } from "react";
-import {
-  Apple,
-  CheckCircle2,
-  CircleOff,
-  PackagePlus,
-  Pencil,
-  Search,
-  X,
-} from "lucide-react";
+import { useActionState, useId, useState } from "react";
+import { ChevronUp, Pencil, Plus, Search } from "lucide-react";
+
+import { PageHeading, SummaryStrip } from "@/components/page-heading";
+import { ActionFeedback } from "@/components/action-feedback";
 
 import {
   createFoodItem,
@@ -18,6 +12,7 @@ import {
   setFoodItemStatus,
   type FoodActionState,
 } from "./actions";
+import styles from "../companies/directory.module.css";
 
 type StockUnit = "kg" | "l" | "pcs";
 
@@ -32,16 +27,7 @@ export type FoodItem = {
   created_at: string;
 };
 
-const initialState: FoodActionState = {
-  success: false,
-  message: "",
-};
-
-const inputClass =
-  "w-full rounded-xl border border-slate-200 " +
-  "bg-white px-3 py-3 text-sm text-slate-900 " +
-  "outline-none focus:border-emerald-600 " +
-  "focus:ring-2 focus:ring-emerald-100";
+const initialState: FoodActionState = { success: false, message: "" };
 
 const unitLabels: Record<string, string> = {
   kg: "Kilogram (kg)",
@@ -54,14 +40,8 @@ const unitLabels: Record<string, string> = {
 };
 
 function allowedPurchaseUnits(unit: StockUnit) {
-  if (unit === "kg") {
-    return ["kg", "g", "box", "bag"];
-  }
-
-  if (unit === "l") {
-    return ["l", "ml", "box", "bag"];
-  }
-
+  if (unit === "kg") return ["kg", "g", "box", "bag"];
+  if (unit === "l") return ["l", "ml", "box", "bag"];
   return ["pcs", "box", "bag"];
 }
 
@@ -71,50 +51,15 @@ function fixedConversion(stock: StockUnit, purchase: string) {
   return 1;
 }
 
-function Feedback({ state }: { state: FoodActionState }) {
-  if (!state.message) return null;
-
-  return (
-    <p
-      role="status"
-      className={`rounded-xl px-3 py-2 text-sm ${
-        state.success
-          ? "bg-emerald-50 text-emerald-800"
-          : "bg-red-50 text-red-700"
-      }`}
-    >
-      {state.message}
-    </p>
-  );
-}
-
-// Form used for creating and editing items.
-function FoodItemForm({
-  item,
-}: {
-  item?: FoodItem;
-}) {
+function FoodItemForm({ item }: { item?: FoodItem }) {
+  const id = useId();
   const isEditing = Boolean(item);
-
-  const [stockUnit, setStockUnit] = useState<StockUnit>(
-    item?.stock_unit ?? "kg"
-  );
-
-  const [purchaseUnit, setPurchaseUnit] = useState(
-    item?.default_purchase_unit ?? "kg"
-  );
-
-  const [conversion, setConversion] = useState(
-    String(item?.default_units_to_stock_unit ?? 1)
-  );
-
-  const [state, action, pending] = useActionState(
-    isEditing ? updateFoodItem : createFoodItem,
-    initialState
-  );
-
-  const isPackage =
-    purchaseUnit === "box" || purchaseUnit === "bag";
+  const [stockUnit, setStockUnit] = useState<StockUnit>(item?.stock_unit ?? "kg");
+  const [purchaseUnit, setPurchaseUnit] = useState(item?.default_purchase_unit ?? "kg");
+  const [conversion, setConversion] = useState(String(item?.default_units_to_stock_unit ?? 1));
+  const [state, action, pending] = useActionState(isEditing ? updateFoodItem : createFoodItem, initialState);
+  const isPackage = purchaseUnit === "box" || purchaseUnit === "bag";
+  const stockUnitLabel = stockUnit === "l" ? "L" : stockUnit;
 
   function changeStockUnit(unit: StockUnit) {
     setStockUnit(unit);
@@ -124,455 +69,284 @@ function FoodItemForm({
 
   function changePurchaseUnit(unit: string) {
     setPurchaseUnit(unit);
-
-    if (unit === "box" || unit === "bag") {
-      setConversion("");
-    } else {
-      setConversion(String(fixedConversion(stockUnit, unit)));
-    }
+    setConversion(unit === "box" || unit === "bag" ? "" : String(fixedConversion(stockUnit, unit)));
   }
 
   return (
     <form
       action={action}
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className={styles.form}
+      onReset={(event) => {
+        if (isEditing) {
+          // Keep the controlled unit selections when the server action resets the form.
+          event.preventDefault();
+        } else {
+          changeStockUnit("kg");
+        }
+      }}
     >
-      {item && (
-        <input
-          type="hidden"
-          name="itemId"
-          value={item.id}
-        />
+      {item && <input type="hidden" name="itemId" value={item.id} />}
+      {isEditing ? (
+        <h3 className={styles.panelTitle}>Edit Food Item</h3>
+      ) : (
+        <h2 className={styles.panelTitle}>Add Food Item</h2>
       )}
 
-      <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-          <PackagePlus size={22} />
-        </div>
-
-        <div>
-          <h2 className="font-bold text-slate-900">
-            {isEditing ? "Edit Food Item" : "Add Food Item"}
-          </h2>
-          <p className="text-xs text-slate-500">
-            Arabic name and measurement units
-          </p>
-        </div>
-      </div>
-
-      {/* Arabic name */}
-      <div>
-        <label
-          htmlFor={item ? `name-${item.id}` : "new-name"}
-          className="mb-2 block text-sm font-semibold text-slate-700"
-        >
-          Food Name (Arabic)
-        </label>
-
+      <div className={styles.field}>
+        <label htmlFor={`${id}-name`} className={styles.fieldLabel}>Food Name (Arabic)</label>
         <input
-          id={item ? `name-${item.id}` : "new-name"}
+          id={`${id}-name`}
           name="name_ar"
           dir="rtl"
           lang="ar"
           defaultValue={item?.name_ar ?? ""}
+          aria-label="Food name in Arabic"
           placeholder="مثال: أرز"
-          className={inputClass}
+          className={styles.input}
           minLength={2}
           maxLength={120}
           required
         />
       </div>
 
-      {/* Inventory unit */}
-      <div>
-        <label className="mb-2 block text-sm font-semibold text-slate-700">
-          Inventory Unit
-        </label>
-
-        <select
-          name="stock_unit"
-          value={stockUnit}
-          onChange={(e) =>
-            changeStockUnit(e.target.value as StockUnit)
-          }
-          disabled={isEditing}
-          className={inputClass}
-        >
-          <option value="kg">Kilogram (kg)</option>
-          <option value="l">Liter (L)</option>
-          <option value="pcs">Piece (pcs)</option>
-        </select>
-
-        {isEditing && (
-          <input
-            type="hidden"
+      <div className={styles.formFields}>
+        <div className={styles.field}>
+          <label htmlFor={`${id}-stock-unit`} className={styles.fieldLabel}>Inventory Unit</label>
+          <select
+            id={`${id}-stock-unit`}
             name="stock_unit"
             value={stockUnit}
-          />
-        )}
-
-        <p className="mt-1 text-xs text-slate-400">
-          {isEditing
-            ? "Inventory unit is locked after creation."
-            : "Choose the unit used to track remaining stock."}
-        </p>
-      </div>
-
-      {/* Purchase unit */}
-      <div>
-        <label className="mb-2 block text-sm font-semibold text-slate-700">
-          Default Purchase Unit
-        </label>
-
-        <select
-          name="default_purchase_unit"
-          value={purchaseUnit}
-          onChange={(e) =>
-            changePurchaseUnit(e.target.value)
-          }
-          className={inputClass}
-        >
-          {allowedPurchaseUnits(stockUnit).map((unit) => (
-            <option key={unit} value={unit}>
-              {unitLabels[unit]}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Conversion */}
-      <div>
-        <label className="mb-2 block text-sm font-semibold text-slate-700">
-          Quantity in Inventory Units
-        </label>
-
-        <input
-          type="number"
-          name="default_units_to_stock_unit"
-          value={conversion}
-          onChange={(e) => setConversion(e.target.value)}
-          readOnly={!isPackage}
-          step="0.0001"
-          min="0.0001"
-          required
-          className={`${inputClass} ${
-            !isPackage ? "bg-slate-50" : ""
-          }`}
-        />
-
-        <p className="mt-1 text-xs text-slate-500">
-          1 {purchaseUnit} ={" "}
-          {conversion || "?"}{" "}
-          {stockUnit === "l" ? "L" : stockUnit}
-        </p>
-
-        {isPackage && (
-          <p className="mt-1 text-xs text-amber-700">
-            Enter the quantity inside one package.
-            Example: 1 bag = 25 kg.
+            onChange={(event) => changeStockUnit(event.target.value as StockUnit)}
+            disabled={isEditing}
+            aria-describedby={`${id}-stock-unit-hint`}
+            className={styles.input}
+          >
+            <option value="kg">Kilogram (kg)</option>
+            <option value="l">Liter (L)</option>
+            <option value="pcs">Piece (pcs)</option>
+          </select>
+          {isEditing && <input type="hidden" name="stock_unit" value={stockUnit} />}
+          <p id={`${id}-stock-unit-hint`} className={styles.helper}>
+            {isEditing ? "Inventory unit is locked after creation." : "Use this unit to track remaining stock."}
           </p>
-        )}
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={`${id}-purchase-unit`} className={styles.fieldLabel}>Default Purchase Unit</label>
+          <select
+            id={`${id}-purchase-unit`}
+            name="default_purchase_unit"
+            value={purchaseUnit}
+            onChange={(event) => changePurchaseUnit(event.target.value)}
+            className={styles.input}
+          >
+            {allowedPurchaseUnits(stockUnit).map((unit) => (
+              <option key={unit} value={unit}>{unitLabels[unit]}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={`${id}-conversion`} className={styles.fieldLabel}>Quantity in Inventory Units</label>
+          <input
+            id={`${id}-conversion`}
+            type="number"
+            name="default_units_to_stock_unit"
+            value={conversion}
+            onChange={(event) => setConversion(event.target.value)}
+            readOnly={!isPackage}
+            step="0.0001"
+            min="0.0001"
+            aria-describedby={`${id}-conversion-hint`}
+            className={styles.input}
+            required
+          />
+          <p id={`${id}-conversion-hint`} className={styles.helper}>
+            1 {purchaseUnit} = {conversion || "?"} {stockUnitLabel}.
+            {isPackage && " Enter the quantity in one package."}
+          </p>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor={`${id}-threshold`} className={styles.fieldLabel}>Low Stock Alert Threshold</label>
+          <input
+            id={`${id}-threshold`}
+            type="number"
+            name="low_stock_threshold"
+            defaultValue={item?.low_stock_threshold ?? 0}
+            min="0"
+            step="0.001"
+            aria-describedby={`${id}-threshold-hint`}
+            className={styles.input}
+            required
+          />
+          <p id={`${id}-threshold-hint`} className={styles.helper}>
+            Set the remaining stock in {stockUnitLabel} that triggers an alert.
+          </p>
+        </div>
       </div>
 
-      {/* Low stock threshold */}
-      <div>
-        <label className="mb-2 block text-sm font-semibold text-slate-700">
-          Low Stock Alert Threshold
-        </label>
-
-        <input
-          type="number"
-          name="low_stock_threshold"
-          defaultValue={item?.low_stock_threshold ?? 0}
-          min="0"
-          step="0.001"
-          className={inputClass}
-          required
-        />
-
-        <p className="mt-1 text-xs text-slate-500">
-          Example: Enter 10 to get an alert when
-          stock reaches 10{" "}
-          {stockUnit === "l" ? "L" : stockUnit}.
-        </p>
-      </div>
-
-      <Feedback state={state} />
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
-      >
-        {pending
-          ? "Saving..."
-          : isEditing
-            ? "Save Changes"
-            : "Add Food Item"}
+      <ActionFeedback message={state.message} success={state.success} />
+      <button type="submit" disabled={pending} className="work-button work-primary">
+        {pending ? "Saving..." : isEditing ? "Save Changes" : "Add Food Item"}
       </button>
     </form>
   );
 }
 
-// An existing food item's card.
-function FoodItemCard({ item }: { item: FoodItem }) {
+function FoodItemRow({ item }: { item: FoodItem }) {
   const [editing, setEditing] = useState(false);
-
-  const [statusState, statusAction, statusPending] =
-    useActionState(setFoodItemStatus, initialState);
+  const [status, statusAction, statusPending] = useActionState(setFoodItemStatus, initialState);
+  const editorId = `food-editor-${item.id}`;
+  const unit = item.stock_unit === "l" ? "L" : item.stock_unit;
 
   return (
-    <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-            <Apple size={21} />
-          </div>
-
-          <div className="min-w-0">
-            <h3
-              lang="ar"
-              dir="rtl"
-              className="text-lg font-bold text-slate-900"
-            >
-              {item.name_ar}
-            </h3>
-
-            <p className="mt-1 text-xs text-slate-500">
-              Inventory: {item.stock_unit === "l" ? "L" : item.stock_unit}
-            </p>
-
-            <p className="mt-1 text-xs text-slate-500">
-              Purchase: {item.default_purchase_unit}
-            </p>
-          </div>
-        </div>
-
-        <span
-          className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-            item.is_active
-              ? "bg-emerald-50 text-emerald-700"
-              : "bg-red-50 text-red-700"
-          }`}
-        >
+    <li className={styles.record}>
+      <div className={`${styles.row} ${styles.foodRow}`}>
+        <h3 className={styles.identity}><bdi lang="ar" dir="rtl">{item.name_ar}</bdi></h3>
+        <span className={`${styles.status} md:order-3`} data-active={item.is_active}>
           {item.is_active ? "Active" : "Inactive"}
         </span>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3">
-        <div>
-          <p className="text-xs text-slate-500">
-            Purchase Conversion
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-800">
-            1 {item.default_purchase_unit} ={" "}
-            {item.default_units_to_stock_unit}{" "}
-            {item.stock_unit === "l" ? "L" : item.stock_unit}
-          </p>
-        </div>
-
-        <div>
-          <p className="text-xs text-slate-500">
-            Low Stock Alert
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-800">
-            {item.low_stock_threshold}{" "}
-            {item.stock_unit === "l" ? "L" : item.stock_unit}
-          </p>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setEditing((value) => !value)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-      >
-        {editing ? <X size={17} /> : <Pencil size={17} />}
-        {editing ? "Close Editor" : "Edit Item"}
-      </button>
-
-      {editing && (
-        <FoodItemForm
-          key={item.id}
-          item={item}
-        />
-      )}
-
-      <form action={statusAction} className="space-y-2">
-        <input
-          type="hidden"
-          name="itemId"
-          value={item.id}
-        />
-
-        <input
-          type="hidden"
-          name="isActive"
-          value={item.is_active ? "false" : "true"}
-        />
-
+        <dl className={`${styles.recordFacts} md:order-2`}>
+          <div>
+            <dt>Inventory unit</dt>
+            <dd>{unit}</dd>
+          </div>
+          <div>
+            <dt>Purchase conversion</dt>
+            <dd>1 {item.default_purchase_unit} = {item.default_units_to_stock_unit} {unit}</dd>
+          </div>
+          <div>
+            <dt>Low stock alert</dt>
+            <dd>{item.low_stock_threshold} {unit}</dd>
+          </div>
+        </dl>
         <button
-          type="submit"
-          disabled={statusPending}
-          className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50 ${
-            item.is_active
-              ? "border-red-200 bg-red-50 text-red-700"
-              : "border-emerald-200 bg-emerald-50 text-emerald-700"
-          }`}
+          type="button"
+          className={`work-button ${styles.rowAction} md:order-4`}
+          aria-expanded={editing}
+          aria-controls={editorId}
+          onClick={() => setEditing(!editing)}
         >
-          {item.is_active ? (
-            <CircleOff size={17} />
-          ) : (
-            <CheckCircle2 size={17} />
-          )}
-
-          {statusPending
-            ? "Updating..."
-            : item.is_active
-              ? "Deactivate Item"
-              : "Activate Item"}
+          {editing ? <ChevronUp size={16} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
+          {editing ? "Close Editor" : "Edit Item"}
+          <span className="sr-only"><bdi lang="ar" dir="rtl">{item.name_ar}</bdi></span>
         </button>
+      </div>
 
-        <Feedback state={statusState} />
-      </form>
-    </article>
+      <div id={editorId} className={styles.editor} hidden={!editing}>
+        {editing && (
+          <>
+            <FoodItemForm item={item} />
+            <form action={statusAction} className={styles.form}>
+              <input type="hidden" name="itemId" value={item.id} />
+              <input type="hidden" name="isActive" value={item.is_active ? "false" : "true"} />
+              <button
+                type="submit"
+                disabled={statusPending}
+                className={`work-button ${item.is_active ? styles.danger : ""}`}
+              >
+                {statusPending ? "Updating..." : item.is_active ? "Deactivate Item" : "Activate Item"}
+              </button>
+              <ActionFeedback message={status.message} success={status.success} />
+            </form>
+          </>
+        )}
+      </div>
+    </li>
   );
 }
 
-export default function FoodItemManager({
-  items,
-}: {
-  items: FoodItem[];
-}) {
+const filters = [["all", "All"], ["active", "Active"], ["inactive", "Inactive"]] as const;
+
+export default function FoodItemManager({ items }: { items: FoodItem[] }) {
+  const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<
-    "all" | "active" | "inactive"
-  >("all");
+  const [filter, setFilter] = useState<(typeof filters)[number][0]>("all");
+  const activeCount = items.filter((item) => item.is_active).length;
+  const query = search.trim().toLocaleLowerCase();
 
-  const activeCount = items.filter(
-    (item) => item.is_active
-  ).length;
-
-  const filtered = items.filter((item) => {
-    const matchesName = item.name_ar
-      .toLocaleLowerCase()
-      .includes(search.trim().toLocaleLowerCase());
-
-    const matchesStatus =
-      filter === "all" ||
-      (filter === "active" && item.is_active) ||
-      (filter === "inactive" && !item.is_active);
-
-    return matchesName && matchesStatus;
-  });
+  const filtered = items.filter((item) =>
+    item.name_ar.toLocaleLowerCase().includes(query) &&
+    (filter === "all" || item.is_active === (filter === "active"))
+  );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold text-emerald-700">
-          Inventory Setup
-        </p>
-
-        <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-          Food Items
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Manage Arabic food names, units, and stock alerts.
-        </p>
-      </div>
-
-      {/* Statistics */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          ["Total Items", items.length],
-          ["Active", activeCount],
-          ["Inactive", items.length - activeCount],
-        ].map(([label, count]) => (
-          <div
-            key={label}
-            className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5"
+    <div className={styles.page}>
+      <PageHeading
+        title="Food Items"
+        description="Set Arabic names, units, purchase conversions, and low stock alerts."
+        actions={
+          <button
+            type="button"
+            className="work-button work-primary"
+            aria-expanded={adding}
+            aria-controls="create-food-item"
+            onClick={() => setAdding(!adding)}
           >
-            <p className="text-2xl font-bold text-slate-900">
-              {count}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {label}
-            </p>
-          </div>
-        ))}
+            {adding ? <ChevronUp size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+            Add Food Item
+          </button>
+        }
+      />
+
+      <div id="create-food-item" hidden={!adding} className={`work-panel ${styles.formPanel}`}>
+        <FoodItemForm />
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[350px_minmax(0,1fr)]">
-        <FoodItemForm />
+      <SummaryStrip items={[
+        { label: "Total items", value: items.length },
+        { label: "Active", value: activeCount },
+        { label: "Inactive", value: items.length - activeCount },
+      ]} />
 
-        <section className="min-w-0 space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">
-            Registered Items ({filtered.length})
-          </h2>
-
-          <div className="relative">
-            <Search
-              size={19}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-
+      <section className={`work-panel ${styles.section}`} aria-labelledby="registered-food-items">
+        <h2 id="registered-food-items" className={styles.sectionTitle}>
+          Registered Items <span role="status">({filtered.length})</span>
+        </h2>
+        <div className={styles.toolbar}>
+          <div className={styles.search}>
+            <Search size={17} aria-hidden="true" />
             <input
               type="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Arabic food names..."
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search Arabic food names"
               aria-label="Search food items"
-              className={`${inputClass} pl-12`}
+              className={`${styles.input} ${styles.searchInput}`}
             />
           </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                ["all", "All"],
-                ["active", "Active"],
-                ["inactive", "Inactive"],
-              ] as const
-            ).map(([value, label]) => (
+          <div className={styles.filters} role="group" aria-label="Food item status">
+            {filters.map(([value, label]) => (
               <button
-                key={value}
                 type="button"
+                key={value}
                 onClick={() => setFilter(value)}
                 aria-pressed={filter === value}
-                className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-                  filter === value
-                    ? "bg-emerald-800 text-white"
-                    : "border border-slate-200 bg-white text-slate-600"
-                }`}
+                className="work-button"
               >
                 {label}
               </button>
             ))}
           </div>
+        </div>
 
-          {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <Apple
-                size={32}
-                className="mx-auto text-slate-300"
-              />
-              <p className="mt-3 font-semibold text-slate-700">
-                No food items found
-              </p>
-              <p className="mt-2 text-sm text-slate-500">
-                Add your first item or change the filter.
-              </p>
+        {filtered.length ? (
+          <>
+            <div className={`${styles.listHeader} ${styles.foodRow}`} aria-hidden="true">
+              <span>Food item</span><span>Units &amp; stock alerts</span><span>Status</span><span>Actions</span>
             </div>
-          ) : (
-            <div className="space-y-4">
-              {filtered.map((item) => (
-                <FoodItemCard key={item.id} item={item} />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+            <ul role="list">
+              {filtered.map((item) => <FoodItemRow key={item.id} item={item} />)}
+            </ul>
+          </>
+        ) : (
+          <p className={styles.empty}>
+            <strong>No food items found</strong>
+            {items.length ? "Try a different name or status." : "Add a food item to define its stock and purchase units."}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

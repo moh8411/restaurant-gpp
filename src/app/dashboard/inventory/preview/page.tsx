@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { displayUnit } from "@/lib/format-numbers";
 import InventoryUI, { type InventoryItem } from "./inventory-ui";
+import styles from "../inventory.module.css";
 
 type Row = Record<string, unknown>;
 
@@ -89,7 +91,7 @@ function normalizeInventory(data: unknown, foodItems: Row[]): InventoryItem[] {
     result.push({
       id,
       name: readString(info, ["name_ar", "arabic_name", "name", "food_item_name", "item_name", "name_en"], "Unnamed item"),
-      unit: readString(info, ["unit", "base_unit", "inventory_unit", "unit_name"], "unit"),
+      unit: displayUnit(readString(info, ["unit", "stock_unit", "base_unit", "inventory_unit", "unit_name"], "unit")),
       purchased,
       consumed,
       adjusted,
@@ -107,7 +109,7 @@ async function InventoryPreviewContent() {
   const supabase = await createClient();
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) {
-    return <p className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">Please sign in first.</p>;
+    return <p className={styles.notice} role="alert">Please sign in first.</p>;
   }
 
   const [inventoryResult, foodsResult, profileResult] = await Promise.all([
@@ -119,12 +121,12 @@ async function InventoryPreviewContent() {
   if (inventoryResult.error) {
     console.error("Inventory RPC error:", inventoryResult.error.message);
     return (
-      <div className="space-y-4 rounded-2xl border border-red-200 bg-white p-6">
-        <h1 className="text-xl font-bold text-slate-900">Unable to load inventory</h1>
-        <p className="text-sm text-slate-600">
+      <div className={styles.notice} role="alert">
+        <h1>Unable to load inventory</h1>
+        <p>
           The preview uses your existing <code>get_gpp_inventory</code> RPC. Verify the function is available to your signed-in account.
         </p>
-        <Link href="/dashboard/inventory" className="font-semibold text-emerald-700 underline">
+        <Link href="/dashboard/inventory" className="work-button">
           Return to existing Inventory
         </Link>
       </div>
@@ -143,7 +145,7 @@ async function InventoryPreviewContent() {
 
 export default function InventoryPreviewPage() {
   return (
-    <Suspense fallback={<div className="animate-pulse rounded-2xl bg-white p-8 text-slate-500">Loading inventory...</div>}>
+    <Suspense fallback={<p className="work-panel p-4" role="status">Loading inventory…</p>}>
       <InventoryPreviewContent />
     </Suspense>
   );

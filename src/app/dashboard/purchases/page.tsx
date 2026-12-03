@@ -1,4 +1,5 @@
-
+import { PageHeading } from "@/components/page-heading";
+import { todayInBaghdad } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
@@ -9,19 +10,7 @@ import PurchaseManager, {
   type BillHistory,
 } from "./purchase-manager";
 
-function todayInBaghdad() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const part = (name: string) =>
-    parts.find((p) => p.type === name)?.value ?? "";
-
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
+import styles from "./transactions.module.css";
 
 async function PurchasesContent() {
   // Required for private request-time data.
@@ -52,9 +41,9 @@ async function PurchasesContent() {
     );
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-        Unable to load purchases. Check the Supabase
-        connection and database permissions.
+      <div className={styles.stack}>
+        <PageHeading title="Purchases" />
+        <p className={styles.notice} data-tone="error" role="alert">Unable to load purchases.</p>
       </div>
     );
   }
@@ -89,8 +78,9 @@ async function PurchasesContent() {
       );
 
       return (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-          Unable to load purchase bill items.
+        <div className={styles.stack}>
+          <PageHeading title="Purchases" />
+          <p className={styles.notice} data-tone="error" role="alert">Unable to load purchase bill items.</p>
         </div>
       );
     }
@@ -147,10 +137,9 @@ async function PurchasesContent() {
 
 function PurchasesLoading() {
   return (
-    <div className="space-y-4">
-      <div className="h-10 w-52 animate-pulse rounded-xl bg-slate-200" />
-      <div className="h-32 animate-pulse rounded-2xl bg-slate-100" />
-      <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+    <div className={styles.stack}>
+      <PageHeading title="Purchases" />
+      <p className={`work-panel ${styles.empty}`} role="status">Loading supplier bills and food items…</p>
     </div>
   );
 }

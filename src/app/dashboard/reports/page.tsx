@@ -1,4 +1,5 @@
 
+import { isCalendarDate, shiftCalendarDay, todayInBaghdad } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -20,51 +21,12 @@ type PageProps = {
   searchParams: Promise<SearchParams>;
 };
 
-// ==========================================
-// DATE UTILITIES
-// ==========================================
-
-function todayInBaghdad() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-function daysBefore(date: string, days: number) {
-  const value = new Date(`${date}T12:00:00Z`);
-
-  value.setUTCDate(value.getUTCDate() - days);
-
-  return value.toISOString().slice(0, 10);
-}
-
-function validDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const date = new Date(`${value}T12:00:00Z`);
-
-  return (
-    !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, 10) === value
-  );
-}
-
 function validRange(
   from: string,
   to: string,
   today: string
 ) {
-  if (!validDate(from) || !validDate(to)) {
+  if (!isCalendarDate(from) || !isCalendarDate(to)) {
     return false;
   }
 
@@ -125,7 +87,7 @@ async function ReportsContent({
   const from =
     typeof query.from === "string"
       ? query.from
-      : daysBefore(today, 6);
+      : shiftCalendarDay(today, -6);
 
   const to =
     typeof query.to === "string"

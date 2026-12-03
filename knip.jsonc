@@ -1,0 +1,8 @@
+{
+  "entry": ["src/**/*.test.mjs", "src/app/globals.css"],
+  "project": ["src/**/*.{ts,tsx,mjs,css}", "*.{ts,mjs}"],
+  "ignoreDependencies": [
+    "server-only", // Next.js resolves this marker internally.
+    "supabase" // CLI for the locally linked Supabase project.
+  ]
+}

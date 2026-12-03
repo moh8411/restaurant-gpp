@@ -1,3 +1,4 @@
+import { isCalendarDate, shiftAttendanceEntryDay, todayInBaghdad } from "@/lib/calendar-date";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
@@ -5,8 +6,6 @@ import { AllMealsEditor, type CompanyAttendanceRow, type Meal } from "./all-meal
 
 type Props = {
   selectedDate: string;
-  pagePath: string;
-  month?: string;
   initialTab?: Meal;
   initialBreakfastMode?: "today" | "tomorrow";
 };
@@ -19,36 +18,17 @@ type AttendanceRow = {
   person_count: number;
 };
 
-function shift(day: string, days: number) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10);
-}
-
-function todayBaghdad() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const part = (name: string) => parts.find((p) => p.type === name)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-function isValidDay(day: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
-  const value = new Date(`${day}T12:00:00Z`);
-  return !Number.isNaN(value.getTime()) && value.toISOString().slice(0, 10) === day;
-}
-
-export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab, initialBreakfastMode }: Props) {
+export async function AllMealsPanel({ selectedDate, initialTab, initialBreakfastMode }: Props) {
   await connection();
   await requireSuperAdmin();
 
-  const today = todayBaghdad();
-  if (!isValidDay(selectedDate) || selectedDate > today) {
+  const today = todayInBaghdad();
+  if (!isCalendarDate(selectedDate) || selectedDate > today) {
     return <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">Select today or an earlier date.</div>;
   }
 
-  const tomorrow = shift(selectedDate, 1);
-  const yesterday = shift(selectedDate, -1);
+  const tomorrow = shiftAttendanceEntryDay(selectedDate, 1);
+  const yesterday = shiftAttendanceEntryDay(selectedDate, -1);
   const supabase = await createClient();
   const companiesResult = await supabase.from("companies")
     .select("id,name").eq("is_active", true).order("name");
@@ -92,9 +72,10 @@ export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab,
 
   function makeRows(day: string, breakfastMode: "today" | "tomorrow"): CompanyAttendanceRow[] {
     const entries: CompanyAttendanceRow[] = [];
+    const breakfastDate = breakfastMode === "tomorrow" ? shiftAttendanceEntryDay(day, 1) : day;
     for (const company of companiesResult.data ?? []) {
       for (const meal of ["breakfast", "lunch", "dinner"] as const) {
-        const actualDate = meal === "breakfast" && breakfastMode === "tomorrow" ? shift(day, 1) : day;
+        const actualDate = meal === "breakfast" ? breakfastDate : day;
         const value = counts.get(`${company.id}|${actualDate}|${meal}`);
         entries.push({
           companyId: company.id,
@@ -122,8 +103,6 @@ export async function AllMealsPanel({ selectedDate, pagePath, month, initialTab,
     todayBreakfastRows={todayBreakfastRows}
     previousRows={previousRows}
     previousTodayRows={previousTodayRows}
-    pagePath={pagePath}
-    month={month}
     initialTab={initialTab}
     initialBreakfastMode={initialBreakfastMode}
   />;

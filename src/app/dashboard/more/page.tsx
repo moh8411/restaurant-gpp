@@ -1,68 +1,89 @@
-
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "next/link";
-
 import {
-  ClipboardCheck,
-  UtensilsCrossed,
   Apple,
   Building2,
+  CalendarRange,
   ChartNoAxesCombined,
   ChevronRight,
+  ClipboardCheck,
   ShieldCheck,
+  UserRound,
+  UtensilsCrossed,
 } from "lucide-react";
 
+import { PageHeading } from "@/components/page-heading";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
+import styles from "./more.module.css";
 
-const modules = [
+const groups = [
   {
-    label: "Food Items",
-    description: "Arabic names, units, and stock alerts",
-    href: "/dashboard/food-items",
-    icon: Apple,
+    id: "service-modules",
+    title: "Service",
+    modules: [
+      {
+        label: "Monthly Attendance",
+        description: "Enter and review meal counts by company.",
+        href: "/dashboard/attendance/monthly",
+        icon: CalendarRange,
+      },
+      {
+        label: "Daily Operations Check",
+        description: "Review missing attendance and stock discrepancies.",
+        href: "/dashboard/operations",
+        icon: ClipboardCheck,
+      },
+    ],
   },
   {
-    label: "Companies",
-    description: "Manage restaurant customers",
-    href: "/dashboard/companies",
-    icon: Building2,
+    id: "stock-modules",
+    title: "Stock & Purchasing",
+    modules: [
+      {
+        label: "Daily Consumption",
+        description: "Record ingredients used for each meal.",
+        href: "/dashboard/consumption",
+        icon: UtensilsCrossed,
+      },
+      {
+        label: "Food Items",
+        description: "Set Arabic names, units, and stock alerts.",
+        href: "/dashboard/food-items",
+        icon: Apple,
+      },
+    ],
   },
   {
-    label: "Reports",
-    description: "Attendance, spending, and inventory",
-    href: "/dashboard/reports",
-    icon: ChartNoAxesCombined,
+    id: "administration-modules",
+    title: "Administration",
+    modules: [
+      {
+        label: "Reports",
+        description: "Read attendance, spending, and inventory reports.",
+        href: "/dashboard/reports",
+        icon: ChartNoAxesCombined,
+      },
+      {
+        label: "Companies",
+        description: "Manage the companies the restaurant serves.",
+        href: "/dashboard/companies",
+        icon: Building2,
+      },
+      {
+        label: "User Management",
+        description: "Manage staff logins and access.",
+        href: "/dashboard/users",
+        icon: UserRound,
+      },
+      {
+        label: "Corrections & Audit",
+        description: "Void incorrect records and review audit history.",
+        href: "/dashboard/corrections",
+        icon: ShieldCheck,
+      },
+    ],
   },
-  {
-    label: "User Management",
-    description: "Manage staff accounts",
-    href: "/dashboard/users",
-    icon: ShieldCheck,
-  },
-  
-{
-  label: "Daily Consumption",
-  description: "Record food used for breakfast, lunch, and dinner",
-  href: "/dashboard/consumption",
-  icon: UtensilsCrossed,
-},
-{
-  label: "Corrections & Audit",
-  description:
-    "Void incorrect purchases or consumption and review audit history",
-  href: "/dashboard/corrections",
-  icon: ShieldCheck,
-},
-
-{
-  label: "Daily Operations Check",
-  description:
-    "Review missing attendance and inventory discrepancies",
-  href: "/dashboard/operations",
-  icon: ClipboardCheck,
-},
-
 ];
 
 async function MoreContent() {
@@ -70,66 +91,36 @@ async function MoreContent() {
   await requireSuperAdmin();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold text-emerald-700">
-          Administration
-        </p>
-
-        <h1 className="mt-1 text-2xl font-bold text-slate-900">
-          More
-        </h1>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Restaurant GPP administration modules.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {modules.map((module) => {
-          const Icon = module.icon;
-
-          return (
-            <Link
-              key={module.href}
-              href={module.href}
-              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-emerald-200"
-            >
-              <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-                <Icon size={22} />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <h2 className="font-bold text-slate-900">
-                  {module.label}
-                </h2>
-
-                <p className="mt-1 text-xs text-slate-500">
-                  {module.description}
-                </p>
-              </div>
-
-              <ChevronRight
-                size={19}
-                className="shrink-0 text-slate-400"
-              />
-            </Link>
-          );
-        })}
-      </div>
+    <div className={styles.page}>
+      <PageHeading title="More Modules" />
+      <nav aria-label="Restaurant modules" className={styles.groups}>
+        {groups.map(({ id, title, modules }) => (
+          <section key={id} aria-labelledby={id} className={styles.group}>
+            <h2 id={id}>{title}</h2>
+            <ul className="work-panel" role="list">
+              {modules.map(({ href, label, description, icon: Icon }) => (
+                <li key={href}>
+                  <Link href={href} className={styles.link}>
+                    <Icon size={20} aria-hidden="true" />
+                    <span>
+                      <strong>{label}</strong>
+                      <span className={styles.description}>{description}</span>
+                    </span>
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </nav>
     </div>
   );
 }
 
 export default function MorePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="p-5 text-sm text-slate-500">
-          Loading modules...
-        </div>
-      }
-    >
+    <Suspense fallback={<p className="work-empty" role="status">Loading modules...</p>}>
       <MoreContent />
     </Suspense>
   );

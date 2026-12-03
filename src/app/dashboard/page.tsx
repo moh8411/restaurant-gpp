@@ -1,4 +1,5 @@
 
+import { todayInBaghdad, shiftCalendarDay } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
 
@@ -10,32 +11,6 @@ import DashboardOverview, {
 } from "./dashboard-overview";
 
 import type { ReportsData } from "./reports/reports-dashboard";
-
-// ==========================================
-// DATE HELPERS
-// ==========================================
-
-function todayInBaghdad() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const get = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-function daysBefore(date: string, days: number) {
-  const value = new Date(`${date}T12:00:00Z`);
-
-  value.setUTCDate(value.getUTCDate() - days);
-
-  return value.toISOString().slice(0, 10);
-}
 
 // ==========================================
 // VERIFY REPORT RESPONSE
@@ -122,7 +97,7 @@ async function DashboardContent() {
   await requireSuperAdmin();
 
   const today = todayInBaghdad();
-  const weekStart = daysBefore(today, 6);
+  const weekStart = shiftCalendarDay(today, -6);
 
   const supabase = await createClient();
 

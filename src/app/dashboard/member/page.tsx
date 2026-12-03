@@ -1,39 +1,40 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import {
-  Building2,
-  CalendarDays,
   Clock3,
   LockKeyhole,
   Moon,
   Sun,
   Sunrise,
-  UsersRound,
-  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import {
+  attendanceTotals, formatAttendanceCount, formatMealDate, MealAttendanceTable, type AttendanceRow,
+} from "@/components/meal-attendance-table";
+import { shiftDay, type Meal } from "../attendance/monthly/attendance-rules";
 import { MemberDashboardRefresh } from "./member-dashboard-refresh";
 
-type Meal = "breakfast" | "lunch" | "dinner";
-type AttendanceRow = {
-  attendance_date: string;
-  meal: Meal;
-  company_id: string;
-  company_name: string;
-  iraqi: number | null;
-  pakistani: number | null;
+const mealWindows = {
+  breakfast: { label: "Breakfast", start: 19 * 60, icon: Sunrise },
+  lunch: { label: "Lunch", start: 6 * 60, icon: Sun },
+  dinner: { label: "Dinner", start: 11 * 60, icon: Moon },
+} satisfies Record<Meal, { label: string; start: number; icon: LucideIcon }>;
+
+const windowTime = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true });
+const windowEnd = {
+  breakfast: mealWindows.lunch.start,
+  lunch: mealWindows.dinner.start,
+  dinner: mealWindows.breakfast.start,
 };
 
-type TimeWindow = {
-  meal: Meal;
-  date: string;
-  title: string;
-  window: string;
-  theme: string;
-  icon: LucideIcon;
-};
+function displayWindow(meal: Meal) {
+  const start = windowTime.format(new Date(mealWindows[meal].start * 60_000));
+  const end = windowTime.format(new Date(windowEnd[meal] * 60_000));
+  return start + " – " + end;
+}
 
 // All dates and times are evaluated on the server in Baghdad time.
 function baghdadNow(now: Date) {
@@ -62,86 +63,14 @@ function baghdadNow(now: Date) {
   };
 }
 
-function addOneDay(date: string) {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + 1))
-    .toISOString()
-    .slice(0, 10);
-}
-
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T12:00:00Z`));
-}
-
-function chooseWindow(today: string, minuteOfDay: number): TimeWindow {
-  if (minuteOfDay >= 19 * 60 || minuteOfDay < 6 * 60) {
-    // Before midnight: tomorrow morning. After midnight: this morning.
-    const date = minuteOfDay >= 19 * 60 ? addOneDay(today) : today;
-    return {
-      meal: "breakfast",
-      date,
-      title: "Next Morning Breakfast Attendance",
-      window: "7:00 PM – 6:00 AM",
-      theme: "bg-blue-50 text-blue-900",
-      icon: Sunrise,
-    };
+function chooseWindow(today: string, minuteOfDay: number) {
+  if (minuteOfDay >= mealWindows.breakfast.start || minuteOfDay < mealWindows.lunch.start) {
+    const date = minuteOfDay >= mealWindows.breakfast.start ? shiftDay(today, 1) : today;
+    return { meal: "breakfast" as const, date, title: date === today ? "This Morning’s Breakfast" : "Tomorrow’s Breakfast" };
   }
-
-  if (minuteOfDay < 11 * 60) {
-    return {
-      meal: "lunch",
-      date: today,
-      title: "Today Lunch Attendance",
-      window: "6:00 AM – 11:00 AM",
-      theme: "bg-emerald-50 text-emerald-900",
-      icon: Sun,
-    };
-  }
-
-  return {
-    meal: "dinner",
-    date: today,
-    title: "Today Dinner Attendance",
-    window: "11:00 AM – 7:00 PM",
-    theme: "bg-orange-50 text-orange-900",
-    icon: UtensilsCrossed,
-  };
-}
-
-function numberOrDash(value: number | null) {
-  return value === null ? "—" : value.toLocaleString("en-US");
-}
-
-function Metric({
-  label,
-  number,
-  icon: Icon,
-  theme,
-}: {
-  label: string;
-  number: number | null;
-  icon: LucideIcon;
-  theme: string;
-}) {
-  return (
-    <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <span className={`rounded-2xl p-3 ${theme}`}>
-        <Icon size={25} />
-      </span>
-      <div>
-        <p className="text-sm font-semibold text-slate-500">{label}</p>
-        <p className="mt-1 text-3xl font-bold tabular-nums text-slate-950">
-          {numberOrDash(number)}
-        </p>
-      </div>
-    </div>
-  );
+  return minuteOfDay < mealWindows.dinner.start
+    ? { meal: "lunch" as const, date: today, title: "Today’s Lunch" }
+    : { meal: "dinner" as const, date: today, title: "Today’s Dinner" };
 }
 
 async function MemberDashboardContent() {
@@ -163,7 +92,7 @@ async function MemberDashboardContent() {
     console.error("Member dashboard profile error:", profileError.message);
     return (
       <p className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">
-        Unable to verify your account. Check profile permissions.
+        Unable to verify your account. Refresh the page to try again.
       </p>
     );
   }
@@ -179,10 +108,9 @@ async function MemberDashboardContent() {
   if (error || !Array.isArray(data)) {
     console.error("Member dashboard attendance error:", error?.message);
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
-        Unable to load attendance. Confirm that the existing
-        get_gpp_member_attendance function is working in Supabase.
-      </div>
+      <p role="alert" className="work-panel p-4 text-sm text-red-800">
+        Unable to load attendance. Refresh the page to try again.
+      </p>
     );
   }
 
@@ -190,150 +118,75 @@ async function MemberDashboardContent() {
     (row) => row.attendance_date === selected.date && row.meal === selected.meal
   );
 
-  const anyIraqi = rows.some((row) => row.iraqi !== null);
-  const anyPakistani = rows.some((row) => row.pakistani !== null);
-  const iraqi = anyIraqi
-    ? rows.reduce((sum, row) => sum + (row.iraqi ?? 0), 0)
-    : null;
-  const pakistani = anyPakistani
-    ? rows.reduce((sum, row) => sum + (row.pakistani ?? 0), 0)
-    : null;
-  const Icon = selected.icon;
-  const timeRules = [
-    { title: "7 PM – 6 AM", label: "Next Morning Breakfast", icon: Sunrise, meal: "breakfast" },
-    { title: "6 AM – 11 AM", label: "Today Lunch", icon: Sun, meal: "lunch" },
-    { title: "11 AM – 7 PM", label: "Today Dinner", icon: Moon, meal: "dinner" },
-  ] as const;
+  const totals = attendanceTotals(rows);
+  const { icon: Icon } = mealWindows[selected.meal];
 
   return (
-    <div className="space-y-6 pb-3">
+    <div className="operations-page">
       <MemberDashboardRefresh />
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <header className="page-heading">
         <div>
-           <h1 className="mt-1 text-2xl font-extrabold text-slate-950 sm:text-3xl">
-            Member Dashboard
-          </h1>
+          <h1>Member Meal Dashboard</h1>
+          <p>Review company attendance for the current meal window.</p>
+          <p className="flex items-center gap-2"><Clock3 size={16} aria-hidden="true" /> {current.clock} · Baghdad</p>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm">
-          <Clock3 size={18} className="text-emerald-700" />
-          {current.clock} · Baghdad
-        </div>
+        <Link href="/dashboard/today-attendance" className="work-button">All Meals</Link>
+      </header>
+
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <section aria-labelledby="current-meal" className="work-panel min-w-0 overflow-hidden">
+          <header className="member-current-head">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="current-meal" className="flex items-center gap-2">
+                <Icon size={22} aria-hidden="true" className="text-emerald-800" /> {selected.title}
+              </h2>
+              <time dateTime={selected.date} className="text-sm text-slate-600">{formatMealDate(selected.date)}</time>
+            </div>
+            <p>Display window {displayWindow(selected.meal)}</p>
+          </header>
+          <dl className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 bg-slate-50">
+            <div className="min-w-0 px-3 py-3">
+              <dt className="text-xs text-emerald-900 sm:text-sm">Recorded Iraqi</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-emerald-950 [overflow-wrap:anywhere]">{formatAttendanceCount(totals.iraqi)}</dd>
+            </div>
+            <div className="min-w-0 px-3 py-3">
+              <dt className="text-xs text-emerald-900 sm:text-sm">Recorded Pakistani</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-emerald-950 [overflow-wrap:anywhere]">{formatAttendanceCount(totals.pakistani)}</dd>
+            </div>
+          </dl>
+          <h3 id="company-attendance" className="border-b border-slate-200 px-4 py-3 font-bold">Company Attendance</h3>
+          <MealAttendanceTable titleId="company-attendance" rows={rows} />
+        </section>
+
+        <section aria-labelledby="meal-schedule" className="work-panel overflow-hidden">
+          <header className="meal-section-head">
+            <h2 id="meal-schedule" className="font-bold">Attendance Display Schedule</h2>
+            <p className="text-xs text-slate-600">Baghdad time</p>
+          </header>
+          <ul className="grid divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-1 xl:divide-x-0 xl:divide-y">
+            {(["breakfast", "lunch", "dinner"] as const).map((meal) => {
+              const { label, icon: RuleIcon } = mealWindows[meal];
+              const isCurrent = selected.meal === meal;
+              return (
+                <li key={meal} aria-current={isCurrent ? "true" : undefined}
+                  className={`flex min-w-0 items-start gap-3 px-4 py-3 text-sm ${isCurrent ? "bg-emerald-50 text-emerald-950" : "text-slate-700"}`}>
+                  <RuleIcon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <div>
+                    <p className="font-semibold">{label}</p>
+                    <p className="mt-0.5 text-xs">{displayWindow(meal)}</p>
+                    {isCurrent && <p className="mt-1 text-xs font-semibold text-emerald-800">Showing now</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className={`flex flex-wrap items-center gap-4 p-5 sm:p-6 ${selected.theme}`}>
-          <span className="rounded-2xl bg-white/75 p-3">
-            <Icon size={35} strokeWidth={1.8} />
-          </span>
-          <div className="flex-1">
-            <h2 className="mt-1 text-xl font-extrabold sm:text-2xl">
-              {selected.title}
-            </h2>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
-              <span className="inline-flex items-center gap-2">
-                <CalendarDays size={16} /> {formatDate(selected.date)}
-              </span>
-
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-3 p-4 sm:grid-cols-3 sm:p-5">
-          <Metric label="Iraqi" number={iraqi} icon={UsersRound} theme="bg-blue-50 text-blue-700" />
-          <Metric label="Pakistani" number={pakistani} icon={UsersRound} theme="bg-emerald-50 text-emerald-700" />
-        
-        </div>
-      </section>
-
-      {/* Compact, responsive three-column table matching the reference. */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full table-fixed border-collapse text-sm">
-          <thead className="bg-emerald-50 text-slate-800">
-            <tr>
-              <th scope="col" className="w-1/2 px-3 py-3 text-left font-bold sm:px-4">
-                Company
-              </th>
-              <th scope="col" className="w-1/4 px-2 py-3 text-center font-bold">
-                Iraqi
-              </th>
-              <th scope="col" className="w-1/4 px-2 py-3 text-center font-bold">
-                Pakistani
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-slate-500">
-                  No active companies were found.
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => {
-                const isIncomplete =
-                  row.iraqi === null || row.pakistani === null;
-
-                return (
-                  <tr key={row.company_id}>
-                    <th
-                      scope="row"
-                      className="px-3 py-4 text-left font-semibold text-slate-900 sm:px-4"
-                    >
-                      <span className="inline-flex items-center gap-2 break-words">
-                        <Building2
-                          size={16}
-                          className="shrink-0 text-emerald-700"
-                        />
-                        <span className="min-w-0 break-words">
-                          {row.company_name}
-                        </span>
-                      </span>
-                      {isIncomplete && (
-                        <span className="mt-1 block text-xs font-normal text-amber-700">
-                          {row.iraqi !== null || row.pakistani !== null
-                            ? "Partially recorded"
-                            : "Not recorded"}
-                        </span>
-                      )}
-                    </th>
-                    <td className="px-2 py-4 text-center tabular-nums text-slate-700">
-                      {numberOrDash(row.iraqi)}
-                    </td>
-                    <td className="px-2 py-4 text-center tabular-nums text-slate-700">
-                      {numberOrDash(row.pakistani)}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </section>
-
-      <div className="grid gap-3 md:grid-cols-3">
-        {timeRules.map(({ title, label, icon: RuleIcon, meal }) => (
-          <div
-            key={title}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-sm ${
-              selected.meal === meal
-                ? "border-emerald-300 bg-emerald-50 font-semibold text-emerald-900"
-                : "border-slate-200 bg-white text-slate-600"
-            }`}
-          >
-            <RuleIcon size={22} className="shrink-0" />
-            <div>
-              <p className="font-bold">{title}</p>
-              <p className="mt-0.5">{label}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <p className="flex items-start gap-2 text-xs text-slate-500">
-        <LockKeyhole size={15} className="mt-0.5 shrink-0" />
-        Read only. Only saved attendance is shown. The dashboard refreshes automatically every minute.
-        Members cannot enter, edit, or delete attendance.
+      <p className="flex items-start gap-2 text-xs text-slate-600">
+        <LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+        Saved counts refresh every minute.
       </p>
     </div>
   );
@@ -341,10 +194,10 @@ async function MemberDashboardContent() {
 
 function Loading() {
   return (
-    <div className="space-y-4">
-      <div className="h-12 w-72 animate-pulse rounded-xl bg-slate-200" />
-      <div className="h-36 animate-pulse rounded-2xl bg-slate-100" />
-      <div className="h-60 animate-pulse rounded-2xl bg-slate-100" />
+    <div className="space-y-4" role="status" aria-label="Loading member attendance">
+      <div className="h-12 w-full max-w-72 motion-safe:animate-pulse rounded-xl bg-slate-200" />
+      <div className="h-36 motion-safe:animate-pulse rounded-2xl bg-slate-100" />
+      <div className="h-60 motion-safe:animate-pulse rounded-2xl bg-slate-100" />
     </div>
   );
 }

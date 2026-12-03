@@ -1,0 +1,481 @@
+.page {
+  display: grid;
+  gap: clamp(1rem, 2.4vw, 1.5rem);
+  min-inline-size: 0;
+}
+
+.title,
+.subtitle {
+  color: var(--ink);
+  font: 700 clamp(1.4rem, 2.6vw, 1.8rem)/1.12 var(--display-face, system-ui, sans-serif);
+}
+
+.subtitle {
+  font-size: 1.25rem;
+}
+
+.filters,
+.reportSection,
+.detail,
+.trend {
+  display: grid;
+  min-inline-size: 0;
+  gap: .7rem;
+  align-content: start;
+}
+
+.filters {
+  gap: .9rem 1.25rem;
+  padding: clamp(.8rem, 2vw, 1.15rem);
+}
+
+.filterOptions {
+  min-inline-size: 0;
+}
+
+.filterOptions > h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin-block-end: .6rem;
+}
+
+.filterOptions > h2 svg {
+  color: var(--forest);
+}
+
+.presets,
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+}
+
+.presets > a[aria-current] {
+  background: var(--color-emerald-50);
+  border-color: var(--focus);
+  box-shadow: inset 0 -2px var(--focus);
+}
+
+.dateForm {
+  display: grid;
+  gap: .5rem .65rem;
+}
+
+.dateForm > div {
+  display: grid;
+  gap: .3rem;
+  min-inline-size: 0;
+}
+
+.dateForm label {
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.dateForm input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 1px solid #8b978e;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: .5rem .65rem;
+}
+
+.dateForm > p {
+  grid-column: 1 / -1;
+}
+
+.sections {
+  border-block-end: 1px solid var(--line);
+  gap: .15rem .9rem;
+  padding-block-end: .25rem;
+}
+
+.sections > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--forest);
+  font-size: .875rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: #829a8b;
+  text-underline-offset: .28em;
+}
+
+.sections > a:hover {
+  text-decoration-color: currentColor;
+}
+
+.reportSection {
+  scroll-margin-block-start: 1rem;
+}
+
+.reportSection:target > :is(h2, .sectionHeading) {
+  padding-inline-start: .65rem;
+  border-inline-start: 3px solid var(--accent);
+}
+
+.reportSection > :global(.summary-strip) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.reportSection > :global(.summary-strip) > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.attendanceDetail {
+  display: grid;
+  gap: .9rem;
+  min-inline-size: 0;
+}
+
+.note,
+.empty {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.empty,
+.trend {
+  padding: .8rem;
+}
+
+.trend {
+  gap: .5rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+  color: var(--ink);
+  font-size: .8rem;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.legend span {
+  inline-size: .65rem;
+  block-size: .65rem;
+  border-radius: 2px;
+}
+
+.trend [data-meal="breakfast"] { background: #244f3e; }
+.trend [data-meal="lunch"] { background: #638d78; }
+.trend [data-meal="dinner"] { background: #a65b35; }
+
+.trendRows {
+  display: grid;
+  gap: .4rem;
+  margin-block: .25rem;
+}
+
+.trendRows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+}
+
+.trendRows time,
+.trendValue {
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trendValue {
+  min-inline-size: 2.5rem;
+  text-align: end;
+  font-weight: 700;
+}
+
+.track,
+.bar {
+  block-size: 1rem;
+}
+
+.track {
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.bar {
+  display: flex;
+}
+
+.spending {
+  display: grid;
+}
+
+.spendingTotal {
+  min-inline-size: 0;
+  padding: 1rem;
+  border-radius: 5px 5px 0 0;
+  background: var(--forest);
+  color: var(--surface);
+}
+
+.spendingTotal dt {
+  font-weight: 650;
+  font-size: .875rem;
+}
+
+.spendingTotal dd {
+  font: 700 clamp(1.8rem, 4vw, 2.7rem)/1.1 var(--display-face, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin-block-start: .35rem;
+}
+
+.spendingTotal dd span {
+  font-size: .7em;
+}
+
+.spendingBreakdown {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.spendingBreakdown > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .25rem 1rem;
+  min-inline-size: 0;
+  padding: .55rem .8rem;
+  font-size: .875rem;
+}
+
+.spendingBreakdown > div + div {
+  border-block-start: 1px solid var(--line);
+}
+
+.spendingBreakdown dt {
+  color: var(--muted);
+}
+
+.spendingBreakdown dd {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.table {
+  max-inline-size: 100%;
+}
+
+.table table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: .875rem;
+}
+
+.table :is(th, td) {
+  padding: .55rem clamp(.35rem, 1.35vw, .85rem);
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.table th:first-child {
+  text-align: start;
+}
+
+.table thead th {
+  background: var(--paper);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.table tbody :is(th, td) {
+  border-block-start: 1px solid var(--line);
+}
+
+.table tbody td:last-child {
+  font-weight: 700;
+  color: var(--forest);
+}
+
+.daily {
+  max-block-size: 34rem;
+  overflow: auto;
+}
+
+.daily table {
+  min-inline-size: 46rem;
+}
+
+.daily thead th {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+}
+
+.daily th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  white-space: nowrap;
+  border-inline-end: 1px solid var(--line);
+}
+
+.daily tbody th {
+  background: var(--surface);
+}
+
+.daily thead th:first-child {
+  z-index: 2;
+}
+
+.cellLabel,
+.scrollHint {
+  display: none;
+}
+
+.sectionHeading {
+  display: grid;
+  gap: .3rem;
+}
+
+.itemList {
+  display: grid;
+}
+
+.itemList li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .75rem;
+  padding: .65rem .8rem;
+}
+
+.itemList li + li {
+  border-block-start: 1px solid var(--line);
+}
+
+.itemList bdi {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.itemList strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stockValue {
+  display: grid;
+  justify-items: end;
+  gap: .15rem;
+  text-align: end;
+}
+
+.stockValue > span {
+  font-size: .775rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.stockValue > span[data-stock-status="Out of Stock"] { color: #8a351c; }
+.stockValue > span[data-stock-status="Low Stock"] { color: #804319; }
+.stockValue > span[data-stock-status="In Stock"] { color: #24533e; }
+
+@media (width < 42rem) {
+  .presets > a {
+    padding-inline: .45rem;
+    font-size: .8125rem;
+  }
+
+  .purchaseTable table,
+  .purchaseTable tbody {
+    display: block;
+  }
+
+  .purchaseTable thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .purchaseTable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: .3rem .6rem;
+  }
+
+  .purchaseTable tbody tr + tr {
+    border-block-start: 1px solid var(--line);
+  }
+
+  .purchaseTable tbody :is(th, td) {
+    text-align: start;
+    border-block-start: 0;
+  }
+
+  .purchaseTable tbody th {
+    grid-column: 1 / -1;
+    border-block-end: 1px solid var(--line);
+  }
+
+  .cellLabel {
+    display: block;
+    font-size: .75rem;
+    font-weight: 550;
+    color: var(--muted);
+  }
+}
+
+@media (width < 64rem) {
+  .scrollHint {
+    display: block;
+  }
+}
+
+@media (width >= 37rem) {
+  .dateForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+  }
+
+  .spending {
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  }
+
+  .spendingTotal {
+    display: grid;
+    align-content: center;
+    border-radius: 5px 0 0 5px;
+  }
+}
+
+@media (width >= 72rem) {
+  .filters {
+    grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr);
+    align-items: center;
+  }
+
+  .attendanceDetail {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    align-items: start;
+  }
+}

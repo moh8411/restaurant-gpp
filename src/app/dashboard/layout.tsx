@@ -65,11 +65,11 @@ async function ProtectedDashboard({
 function DashboardLoading() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50">
-      <div className="text-center">
-        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700" />
+      <div className="text-center" role="status">
+        <div aria-hidden="true" className="mx-auto h-10 w-10 motion-safe:animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700" />
 
         <p className="mt-4 text-sm font-medium text-slate-500">
-          Loading Restaurant GPP...
+          Opening staff workspace…
         </p>
       </div>
     </div>

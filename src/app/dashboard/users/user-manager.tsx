@@ -1,13 +1,10 @@
-
 "use client";
 
-import { useActionState } from "react";
-import {
-  KeyRound,
-  UserPlus,
-  UserRound,
-  UsersRound,
-} from "lucide-react";
+import { useActionState, useState } from "react";
+import { ChevronDown, ChevronUp, UserPlus } from "lucide-react";
+
+import { PageHeading, SummaryStrip } from "@/components/page-heading";
+import { ActionFeedback } from "@/components/action-feedback";
 
 import {
   createMember,
@@ -16,6 +13,7 @@ import {
   setMemberStatus,
   type UserActionState,
 } from "./actions";
+import styles from "../companies/directory.module.css";
 
 export type StaffUser = {
   id: string;
@@ -25,319 +23,236 @@ export type StaffUser = {
   created_at: string;
 };
 
-const initialState: UserActionState = {
-  ok: false,
-  message: "",
-};
+const initialState: UserActionState = { ok: false, message: "" };
 
-const inputClass =
-  "w-full min-w-0 rounded-xl border border-slate-200 " +
-  "bg-white px-3 py-3 text-sm text-slate-900 outline-none " +
-  "focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100";
-
-function Feedback({ state }: { state: UserActionState }) {
-  if (!state.message) return null;
-
-  return (
-    <p
-      role="status"
-      className={`rounded-lg px-3 py-2 text-xs ${
-        state.ok
-          ? "bg-emerald-50 text-emerald-800"
-          : "bg-red-50 text-red-700"
-      }`}
-    >
-      {state.message}
-    </p>
-  );
-}
-
-// FORM: CREATE A NEW MEMBER
 function CreateMemberForm() {
-  const [state, action, pending] = useActionState(
-    createMember,
-    initialState
-  );
+  const [state, action, pending] = useActionState(createMember, initialState);
 
   return (
-    <form
-      action={action}
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-    >
-      <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
-          <UserPlus size={22} />
-        </div>
-        <div>
-          <h2 className="font-bold text-slate-900">
-            Create Member
-          </h2>
-          <p className="text-xs text-slate-500">
-            Username and password login
-          </p>
-        </div>
-      </div>
+    <form action={action} className={styles.form}>
+      <h2 className={styles.panelTitle}>Create Member</h2>
 
-      <div>
-        <label className="mb-1.5 block text-sm font-medium">
-          Username
-        </label>
+      <div className={styles.field}>
+        <label htmlFor="member-username" className={styles.fieldLabel}>Username</label>
         <input
+          id="member-username"
           name="username"
-          className={inputClass}
-          placeholder="example: kitchen01"
+          className={styles.input}
           autoComplete="off"
-          pattern="[A-Za-z0-9._-]{3,40}"
+          autoCapitalize="none"
+          spellCheck={false}
+          pattern={"[A-Za-z0-9._\\-]{3,40}"}
           minLength={3}
           maxLength={40}
+          aria-describedby="member-username-hint"
           required
         />
+        <p id="member-username-hint" className={styles.helper}>
+          Use 3–40 English letters, numbers, dots, underscores, or hyphens.
+        </p>
       </div>
 
-      <div>
-        <label className="mb-1.5 block text-sm font-medium">
-          Password
-        </label>
-        <input
-          name="password"
-          type="password"
-          className={inputClass}
-          minLength={12}
-          autoComplete="new-password"
-          placeholder="Minimum 12 characters"
-          required
-        />
+      <div className={styles.formFields}>
+        <div className={styles.field}>
+          <label htmlFor="member-password" className={styles.fieldLabel}>Password</label>
+          <input
+            id="member-password"
+            name="password"
+            type="password"
+            className={styles.input}
+            minLength={12}
+            autoComplete="new-password"
+            aria-describedby="member-password-hint"
+            required
+          />
+          <p id="member-password-hint" className={styles.helper}>Use at least 12 characters.</p>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="member-confirm-password" className={styles.fieldLabel}>Confirm Password</label>
+          <input
+            id="member-confirm-password"
+            name="confirmPassword"
+            type="password"
+            className={styles.input}
+            minLength={12}
+            autoComplete="new-password"
+            required
+          />
+        </div>
       </div>
 
-      <div>
-        <label className="mb-1.5 block text-sm font-medium">
-          Confirm Password
-        </label>
-        <input
-          name="confirmPassword"
-          type="password"
-          className={inputClass}
-          minLength={12}
-          autoComplete="new-password"
-          placeholder="Repeat password"
-          required
-        />
-      </div>
+      <ActionFeedback message={state.message} success={state.ok} />
 
-      <Feedback state={state} />
-
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-      >
+      <button type="submit" disabled={pending} className="work-button work-primary">
         {pending ? "Creating..." : "Create Member"}
       </button>
     </form>
   );
 }
 
-// FORM: EDIT AN EXISTING MEMBER
-function MemberCard({ user }: { user: StaffUser }) {
-  const [nameState, nameAction, namePending] =
-    useActionState(changeMemberUsername, initialState);
-
-  const [passwordState, passwordAction, passwordPending] =
-    useActionState(resetMemberPassword, initialState);
-
-  const [statusState, statusAction, statusPending] =
-    useActionState(setMemberStatus, initialState);
+function MemberRow({ user }: { user: StaffUser }) {
+  const [editing, setEditing] = useState(false);
+  const [nameState, nameAction, namePending] = useActionState(changeMemberUsername, initialState);
+  const [passwordState, passwordAction, passwordPending] = useActionState(resetMemberPassword, initialState);
+  const [statusState, statusAction, statusPending] = useActionState(setMemberStatus, initialState);
+  const editorId = `member-editor-${user.id}`;
+  const nameId = `member-name-${user.id}`;
+  const passwordId = `member-password-${user.id}`;
+  const Chevron = editing ? ChevronUp : ChevronDown;
 
   return (
-    <article className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
-            <UserRound size={21} />
-          </div>
-          <div className="min-w-0">
-            <p className="break-all font-bold text-slate-900">
-              {user.username}
-            </p>
-            <p className="text-xs text-slate-500">
-              Member
-            </p>
-          </div>
-        </div>
-
-        <span
-          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-            user.is_active
-              ? "bg-emerald-50 text-emerald-700"
-              : "bg-red-50 text-red-700"
-          }`}
-        >
+    <li className={styles.record}>
+      <div className={`${styles.row} ${styles.userRow}`}>
+        <h3 className={styles.identity}><bdi>{user.username}</bdi></h3>
+        <p className={styles.meta}>Member</p>
+        <span className={styles.status} data-active={user.is_active}>
           {user.is_active ? "Active" : "Inactive"}
         </span>
+        <button
+          type="button"
+          className={`work-button ${styles.rowAction}`}
+          aria-expanded={editing}
+          aria-controls={editorId}
+          onClick={() => setEditing(!editing)}
+        >
+          Manage <span className="sr-only"><bdi>{user.username}</bdi></span>
+          <Chevron size={16} aria-hidden="true" />
+        </button>
       </div>
 
-      {/* Change username */}
-      <form action={nameAction} className="space-y-2">
-        <input type="hidden" name="userId" value={user.id} />
-        <label className="block text-xs font-semibold text-slate-600">
-          Change Username
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            key={`${user.id}-${user.username}`}
-            name="username"
-            defaultValue={user.username}
-            className={inputClass}
-            required
-          />
-          <button
-            disabled={namePending}
-            className="shrink-0 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50"
-          >
+      <div id={editorId} className={styles.editor} hidden={!editing}>
+        <form action={nameAction} className={styles.form}>
+          <input type="hidden" name="userId" value={user.id} />
+          <div className={styles.field}>
+            <label htmlFor={nameId} className={styles.fieldLabel}>Change Username</label>
+            <input
+              id={nameId}
+              key={user.username}
+              name="username"
+              defaultValue={user.username}
+              dir="auto"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={styles.input}
+              required
+            />
+          </div>
+          <button type="submit" disabled={namePending} className="work-button work-primary">
             {namePending ? "Saving..." : "Save"}
           </button>
-        </div>
-        <Feedback state={nameState} />
-      </form>
+          <ActionFeedback message={nameState.message} success={nameState.ok} />
+        </form>
 
-      {/* Reset password */}
-      <form action={passwordAction} className="space-y-2">
-        <input type="hidden" name="userId" value={user.id} />
-        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-          <KeyRound size={15} />
-          Set New Password
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            name="newPassword"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            placeholder="New password (12+ characters)"
-            className={inputClass}
-            required
-          />
-          <button
-            disabled={passwordPending}
-            className="shrink-0 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50"
-          >
-            {passwordPending ? "Updating..." : "Reset"}
+        <form action={passwordAction} className={styles.form}>
+          <input type="hidden" name="userId" value={user.id} />
+          <div className={styles.field}>
+            <label htmlFor={passwordId} className={styles.fieldLabel}>Set New Password</label>
+            <input
+              id={passwordId}
+              type="password"
+              name="newPassword"
+              className={styles.input}
+              minLength={12}
+              autoComplete="new-password"
+              aria-label="New password"
+              aria-describedby={`${passwordId}-hint`}
+              required
+            />
+            <p id={`${passwordId}-hint`} className={styles.helper}>Use at least 12 characters.</p>
+          </div>
+          <button type="submit" disabled={passwordPending} className="work-button">
+            {passwordPending ? "Updating..." : "Reset Password"}
           </button>
-        </div>
-        <Feedback state={passwordState} />
-      </form>
+          <ActionFeedback message={passwordState.message} success={passwordState.ok} />
+        </form>
 
-      {/* Activate / deactivate */}
-      <form action={statusAction} className="space-y-2">
-        <input type="hidden" name="userId" value={user.id} />
-        <input
-          type="hidden"
-          name="active"
-          value={user.is_active ? "false" : "true"}
-        />
-        <button
-          disabled={statusPending}
-          className={`w-full rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50 ${
-            user.is_active
-              ? "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-              : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-          }`}
-        >
-          {statusPending
-            ? "Updating..."
-            : user.is_active
-              ? "Deactivate Member"
-              : "Activate Member"}
-        </button>
-        <Feedback state={statusState} />
-      </form>
-    </article>
+        <form action={statusAction} className={styles.form}>
+          <input type="hidden" name="userId" value={user.id} />
+          <input type="hidden" name="active" value={user.is_active ? "false" : "true"} />
+          <button
+            type="submit"
+            disabled={statusPending}
+            className={`work-button ${user.is_active ? styles.danger : ""}`}
+          >
+            {statusPending ? "Updating..." : user.is_active ? "Deactivate Member" : "Activate Member"}
+          </button>
+          <ActionFeedback message={statusState.message} success={statusState.ok} />
+        </form>
+      </div>
+    </li>
   );
 }
 
-export default function UserManager({
-  users,
-}: {
-  users: StaffUser[];
-}) {
-  const admins = users.filter(
-    (user) => user.role === "super_admin"
-  );
-  const members = users.filter(
-    (user) => user.role === "member"
-  );
+export default function UserManager({ users }: { users: StaffUser[] }) {
+  const [adding, setAdding] = useState(false);
+  const admins = users.filter((user) => user.role === "super_admin");
+  const members = users.filter((user) => user.role === "member");
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm font-semibold text-emerald-700">
-          Administration
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
-          User Management
-        </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Manage Restaurant GPP staff accounts and access.
-        </p>
-      </div>
+    <div className={`${styles.page} ${styles.staff}`}>
+      <PageHeading
+        title="Staff Accounts"
+        description="Manage staff logins and account access."
+        actions={
+          <button
+            type="button"
+            className="work-button work-primary"
+            aria-expanded={adding}
+            aria-controls="create-member"
+            onClick={() => setAdding(!adding)}
+          >
+            {adding ? <ChevronUp size={18} aria-hidden="true" /> : <UserPlus size={18} aria-hidden="true" />}
+            Add Member
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <UsersRound className="text-emerald-700" size={21} />
-          <p className="mt-3 text-2xl font-bold">{users.length}</p>
-          <p className="text-xs text-slate-500">Total Users</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <UserRound className="text-emerald-700" size={21} />
-          <p className="mt-3 text-2xl font-bold">
-            {members.filter((m) => m.is_active).length}
-          </p>
-          <p className="text-xs text-slate-500">Active Members</p>
-        </div>
-      </div>
-
-      <div className="grid items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div id="create-member" hidden={!adding} className={`work-panel ${styles.formPanel}`}>
         <CreateMemberForm />
-
-        <div className="min-w-0 space-y-4">
-          <h2 className="text-lg font-bold text-slate-900">
-            Staff Accounts ({members.length})
-          </h2>
-
-          {members.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-              No Members yet. Create your first Member.
-            </div>
-          ) : (
-            members.map((user) => (
-              <MemberCard key={user.id} user={user} />
-            ))
-          )}
-
-          <h2 className="pt-3 text-lg font-bold text-slate-900">
-            Administrators
-          </h2>
-
-          {admins.map((admin) => (
-            <div
-              key={admin.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
-            >
-              <div>
-                <p className="font-semibold text-slate-900">
-                  {admin.username}
-                </p>
-                <p className="text-xs text-slate-500">
-                  Super Admin
-                </p>
-              </div>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-700">
-                {admin.is_active ? "Active" : "Inactive"}
-              </span>
-            </div>
-          ))}
-        </div>
       </div>
+
+      <SummaryStrip items={[
+        { label: "Total users", value: users.length },
+        { label: "Active members", value: members.filter((member) => member.is_active).length },
+      ]} />
+
+      <section className={`work-panel ${styles.section}`} aria-labelledby="members-heading">
+        <h2 id="members-heading" className={styles.sectionTitle}>Staff Accounts ({members.length})</h2>
+
+        {members.length ? (
+          <>
+            <div className={`${styles.listHeader} ${styles.userRow}`} aria-hidden="true">
+              <span>Username</span><span>Role</span><span>Status</span><span>Actions</span>
+            </div>
+            <ul role="list">
+              {members.map((user) => <MemberRow key={user.id} user={user} />)}
+            </ul>
+          </>
+        ) : (
+          <p className={styles.empty}>No members yet. Add a member to give them a staff login.</p>
+        )}
+      </section>
+
+      <section className={`work-panel ${styles.section}`} aria-labelledby="administrators-heading">
+        <h2 id="administrators-heading" className={styles.sectionTitle}>Administrators</h2>
+        {admins.length ? (
+          <ul role="list">
+            {admins.map((admin) => (
+              <li className={styles.record} key={admin.id}>
+                <div className={`${styles.row} ${styles.userRow}`}>
+                  <h3 className={styles.identity}><bdi>{admin.username}</bdi></h3>
+                  <p className={styles.meta}>Super Admin</p>
+                  <span className={styles.status} data-active={admin.is_active}>
+                    {admin.is_active ? "Active" : "Inactive"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.empty}>No administrators listed.</p>
+        )}
+      </section>
     </div>
   );
 }

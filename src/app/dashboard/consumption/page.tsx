@@ -1,4 +1,5 @@
-
+import { PageHeading } from "@/components/page-heading";
+import { todayInBaghdad } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -12,20 +13,7 @@ import {
   type ConsumptionHistory,
 } from "./consumption-manager";
 
-
-function todayInBaghdad() {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Baghdad",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const part = (name: string) =>
-    parts.find((entry) => entry.type === name)?.value ?? "";
-
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
+import styles from "../purchases/transactions.module.css";
 
 async function ConsumptionContent() {
   // Read authentication and inventory at request time.
@@ -81,9 +69,9 @@ async function ConsumptionContent() {
     });
 
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
-        Unable to load consumption data.
-        Check the Supabase functions and permissions.
+      <div className={styles.stack}>
+        <PageHeading title="Daily Food Consumption" />
+        <p className={styles.notice} data-tone="error" role="alert">Unable to load consumption data.</p>
       </div>
     );
   }
@@ -94,8 +82,9 @@ async function ConsumptionContent() {
 
   if (!Array.isArray(rawInventory)) {
     return (
-      <div className="rounded-2xl bg-red-50 p-5 text-red-700">
-        Invalid inventory response.
+      <div className={styles.stack}>
+        <PageHeading title="Daily Food Consumption" />
+        <p className={styles.notice} data-tone="error" role="alert">Unable to load inventory for consumption.</p>
       </div>
     );
   }
@@ -147,8 +136,9 @@ async function ConsumptionContent() {
       );
 
       return (
-        <div className="rounded-2xl bg-red-50 p-5 text-red-700">
-          Unable to load consumption ingredients.
+        <div className={styles.stack}>
+          <PageHeading title="Daily Food Consumption" />
+          <p className={styles.notice} data-tone="error" role="alert">Unable to load consumption ingredients.</p>
         </div>
       );
     }
@@ -238,10 +228,9 @@ async function ConsumptionContent() {
 
 function ConsumptionLoading() {
   return (
-    <div className="space-y-5">
-      <div className="h-10 w-64 animate-pulse rounded-xl bg-slate-200" />
-      <div className="h-32 animate-pulse rounded-2xl bg-slate-100" />
-      <div className="h-64 animate-pulse rounded-2xl bg-slate-100" />
+    <div className={styles.stack}>
+      <PageHeading title="Daily Food Consumption" />
+      <p className={`work-panel ${styles.empty}`} role="status">Loading food items and consumption records…</p>
     </div>
   );
 }

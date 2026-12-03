@@ -64,8 +64,8 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <p className="p-6 text-sm text-slate-500">
-          Loading dashboard...
+        <p role="status" className="p-6 text-sm text-slate-600">
+          Opening staff workspace…
         </p>
       }
     >
