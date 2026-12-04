@@ -4,6 +4,7 @@ import { AlertTriangle, ArrowUpRight, ChefHat, Moon, Sun, Sunrise } from "lucide
 import { PageHeading, SummaryStrip } from "@/components/page-heading";
 import { displayUnit, formatDecimal as formatNumber } from "@/lib/format-numbers";
 import { monthlyAttendanceHref } from "./monthly-attendance/attendance-rules";
+import type { loadMealAttention } from "./meal-attention";
 import type { ReportsData } from "./reports/reports-dashboard";
 
 export type DashboardStockItem = {
@@ -22,7 +23,10 @@ type Props = {
   weeklyReport: ReportsData;
   inventory: DashboardStockItem[];
   activeCompanies: number;
+  mealAttention: Awaited<ReturnType<typeof loadMealAttention>> | null;
 };
+
+const stockAlertsHref = "/dashboard/inventory?status=attention";
 
 const fullDate = new Intl.DateTimeFormat("en-US", {
   weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Baghdad",
@@ -95,7 +99,7 @@ function AttendanceChart({ daily }: { daily: ReportsData["daily"] }) {
   );
 }
 
-export default function DashboardOverview({ today, todayReport, weeklyReport, inventory, activeCompanies }: Props) {
+export default function DashboardOverview({ today, todayReport, weeklyReport, inventory, activeCompanies, mealAttention }: Props) {
   const todaySummary = todayReport.summary;
   const weeklySummary = weeklyReport.summary;
   const todayRow = todayReport.daily.find((row) => row.date === today);
@@ -117,7 +121,7 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
     { label: "Today's Meal Visits", value: formatNumber(todaySummary.total_visits), href: todaysAttendanceLink },
     { label: "Today's Purchases", value: formatNumber(todaySummary.total_iqd_equivalent) + " IQD", href: "/dashboard/purchases" },
     { label: "Active Companies", value: formatNumber(activeCompanies), href: "/dashboard/companies" },
-    { label: "Inventory Alerts", value: formatNumber(stockAlerts.length), href: "/dashboard/inventory" },
+    { label: "Inventory Alerts", value: formatNumber(stockAlerts.length), href: stockAlertsHref },
   ];
 
   return (
@@ -129,6 +133,55 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
           <Link className="work-button" href={todaysReportLink}>View Today’s Report</Link>
         </>}
       />
+
+      <div className="overview-columns overview-priorities">
+        <LedgerSection title="Unfinished Meals" actions={<SectionLink href={todaysAttendanceLink}>Monthly Attendance</SectionLink>}>
+          {mealAttention === null ? <p className="ledger-note">Unable to check meal attendance.</p>
+            : mealAttention.expectedGroups === 0 ? <p className="ledger-note">No active attendance groups are configured.</p>
+            : mealAttention.unfinished.length === 0 ? <p className="ledger-note">All expected counts are recorded for today.</p>
+            : (
+              <ul className="overview-alert-rows">
+                {mealAttention.unfinished.map(({ meal, recordedGroups }) => (
+                  <li key={meal}>
+                    <Link href={monthlyAttendanceHref(today, meal)}>
+                      <span><strong>{meal[0].toUpperCase() + meal.slice(1)}</strong><small data-alert={recordedGroups ? "warning" : "urgent"}>{recordedGroups ? "Partial" : "Missing"}</small></span>
+                      <span className="overview-alert-value">{formatNumber(recordedGroups)} of {formatNumber(mealAttention.expectedGroups)} groups recorded</span>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </LedgerSection>
+
+        <LedgerSection title="Stock Alerts" actions={<SectionLink href={stockAlertsHref}>View Stock Alerts</SectionLink>}>
+          {stockAlerts.length === 0 ? <p className="ledger-note">
+            {inventory.length ? "No active items are low or out of stock." : "No food items registered yet."}
+          </p> : (
+            <>
+              <p className="ledger-note overview-alert-line"><AlertTriangle size={17} aria-hidden="true" />
+                {outOfStock.length} out of stock, {lowStock.length} low stock
+              </p>
+              <ul className="overview-alert-rows">
+                {stockAlerts.slice(0, 6).map((item) => {
+                  const out = Number(item.remaining) <= 0;
+                  const unit = displayUnit(item.stock_unit);
+                  return (
+                    <li key={item.food_item_id}>
+                      <Link href={`/dashboard/inventory?item=${encodeURIComponent(item.food_item_id)}`}>
+                        <span><bdi lang="ar">{item.name_ar}</bdi><small data-alert={out ? "urgent" : "warning"}>{out ? "Out of stock" : "Low stock"}</small></span>
+                        <span className="overview-alert-value"><strong>{formatNumber(item.remaining)} {unit}</strong><small>Threshold {formatNumber(item.low_stock_threshold)} {unit}</small></span>
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              {stockAlerts.length > 6 && <p className="ledger-note">{stockAlerts.length - 6} more items need attention.</p>}
+            </>
+          )}
+        </LedgerSection>
+      </div>
 
       <SummaryStrip items={serviceMetrics.map(({ label, value, href }) => ({
         label, value: <Link className="overview-metric" href={href} aria-label={label + ": " + value}>
@@ -148,28 +201,6 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
             <div className="overview-subtotal"><dt>Pakistani Visits</dt><dd>{formatNumber(todaySummary.pakistani_visits)}</dd></div>
           </dl>
           <p className="ledger-note">Each meal visit is counted separately.</p>
-        </LedgerSection>
-
-        <LedgerSection title="Inventory Alerts" actions={<SectionLink href="/dashboard/inventory">Open Inventory</SectionLink>}>
-          <p className="ledger-note overview-alert-line"><AlertTriangle size={17} aria-hidden="true" />
-            {outOfStock.length} out of stock, {lowStock.length} low stock
-          </p>
-          {stockAlerts.length === 0 ? <p className="ledger-note">
-            {inventory.length ? "All active items are above their stock thresholds." : "No food items registered yet."}
-          </p> : (
-            <ul className="overview-rows">
-              {stockAlerts.slice(0, 6).map((item) => {
-                const out = Number(item.remaining) <= 0;
-                return (
-                  <li key={item.food_item_id}>
-                    <div><bdi lang="ar">{item.name_ar}</bdi><small className={out ? "text-red-800" : "text-amber-800"}>{out ? "Out of stock" : "Low stock"}</small></div>
-                    <div><strong>{formatNumber(item.remaining)} {displayUnit(item.stock_unit)}</strong><small>Threshold {formatNumber(item.low_stock_threshold)}</small></div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {stockAlerts.length > 6 && <p className="ledger-note">{stockAlerts.length - 6} more items need attention.</p>}
         </LedgerSection>
 
         <AttendanceChart daily={weeklyReport.daily} />

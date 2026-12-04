@@ -1,382 +1,255 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect } from "react";
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Save,
-  CircleAlert,
-  CheckCircle2,
-  Clock3,
-} from "lucide-react";
+import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
+import { ChevronLeft, ChevronRight, Download, Save } from "lucide-react";
 
-import {
-  saveMonthlyMealRow,
-  type SaveMealRowState,
-} from "./actions";
+import { ActionFeedback } from "@/components/action-feedback";
+import { PageHeading, SummaryStrip } from "@/components/page-heading";
 
+import { saveMonthlyMealRow, type SaveMealRowState } from "./actions";
+import {
+  attendanceQuery, attendanceStatuses, mealLabels, meals, monthlyAttendanceHref, monthlyAttendancePath, statusLabels,
+} from "./attendance-rules";
+import type { AttendanceMonthView } from "./month-data";
+import styles from "./monthly-attendance.module.css";
+
+type MealRow = AttendanceMonthView["rows"][number];
 const initialState: SaveMealRowState = { success: false, message: "" };
+const registerId = "attendance-register";
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
 
-type GroupColumn = {
-  id: string;
-  name: string;
-};
-
-export type CompanyColumn = {
-  id: string;
-  name: string;
-  groups: GroupColumn[];
-};
-
-type MealStatus =
-  | "recorded"
-  | "partial"
-  | "missing";
-
-export type MealRow = {
-  rowId: string;
-  date: string;
-  dateLabel: string;
-  meal: "breakfast" | "lunch" | "dinner";
-  mealLabel: string;
-  status: MealStatus;
-  values: Record<string, Record<string, string>>;
-};
-
-function statusBadge(status: MealStatus) {
-  if (status === "recorded") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-        <CheckCircle2 size={14} />
-        Recorded
-      </span>
-    );
-  }
-
-  if (status === "partial") {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-        <CircleAlert size={14} />
-        Partial
-      </span>
-    );
-  }
-
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800">
-      <Clock3 size={14} />
-      Missing
-    </span>
-  );
+function dateLabel(date: string) {
+  return dayFormat.format(new Date(date + "T12:00:00Z"));
 }
 
-function RowForm({
-  row,
-  companies,
-}: {
-  row: MealRow;
-  companies: CompanyColumn[];
-}) {
-  const [state, action, pending] = useActionState<
-    SaveMealRowState,
-    FormData
-  >(saveMonthlyMealRow, initialState);
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
 
-  const formId = `row-form-${row.rowId}`;
+function scrollToRow(id: string) {
+  const row = document.getElementById(id);
+  const dayHeader = row?.closest("tbody")?.firstElementChild;
+  (dayHeader ?? row)?.scrollIntoView({ block: "start", inline: "nearest" });
+}
+
+function MealRowForm({ row, columns, selected, targeted, onSaved }: {
+  row: MealRow;
+  columns: AttendanceMonthView["columns"];
+  selected: boolean;
+  targeted: boolean;
+  onSaved: (id: string) => void;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [state, action, pending] = useActionState(async (previous: SaveMealRowState, formData: FormData) => {
+    const saved = await saveMonthlyMealRow(previous, formData);
+    if (saved.success) {
+      setDrafts({});
+      onSaved(row.id);
+    }
+    return saved;
+  }, initialState);
+  const formId = "row-form-" + row.id;
+  const date = dateLabel(row.date);
+  const meal = mealLabels[row.meal];
 
   return (
-    <tr
-      id={row.rowId}
-      className="border-b border-slate-200 align-top"
-    >
-      <td className="whitespace-nowrap bg-white px-4 py-3 font-medium text-slate-900 sm:sticky sm:left-0 sm:z-10">
-        {row.dateLabel}
-      </td>
-
-      <td className="whitespace-nowrap bg-white px-4 py-3 font-semibold text-slate-700 sm:sticky sm:left-[150px] sm:z-10">
-        {row.mealLabel}
-      </td>
-
-      {companies.map((company) =>
-        company.groups.map((group) => (
-          <td
-            key={`${company.id}-${group.id}`}
-            className="px-2 py-3"
-          >
-            <input
-              form={formId}
-              type="number"
-              min={0}
-              step={1}
-              inputMode="numeric"
-              name={`count:${company.id}:${group.id}`}
-              defaultValue={
-                row.values[company.id]?.[group.id] ?? "0"
-              }
-              className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-2 text-center text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-            />
+    <tr id={row.id} role="row" className={styles.row} data-selected={selected ? "true" : undefined}
+      data-targeted={targeted ? "true" : undefined}>
+      <th scope="row" role="rowheader" className={styles.meal}>{meal}</th>
+      {columns.map(({ companyId, companyName, groupId, groupName }, index) => {
+        const field = `count:${companyId}:${groupId}`;
+        const saved = row.values[index];
+        const original = saved === null ? "" : String(saved);
+        const value = drafts[field] ?? original;
+        return (
+          <td role="cell" className={styles.count} key={field}>
+            <label className={styles.countField}>
+              <span className={styles.countLabel}>
+                <bdi>{companyName}</bdi>
+                <strong><bdi>{groupName}</bdi></strong>
+              </span>
+              <input form={formId} name={field in drafts ? field : undefined}
+                aria-label={`${companyName}, ${groupName}, ${date}, ${meal}`}
+                type="number" inputMode="numeric" min={0} max={1000000} step={1}
+                required={saved !== null} disabled={pending} value={value} placeholder="—"
+                data-edited={field in drafts ? "true" : undefined}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  setDrafts((current) => {
+                    const updated = { ...current };
+                    if (next === original) delete updated[field];
+                    else updated[field] = next;
+                    return updated;
+                  });
+                }} />
+            </label>
           </td>
-        ))
-      )}
-
-      <td className="px-4 py-3">
-        {statusBadge(row.status)}
+        );
+      })}
+      <td role="cell" className={styles.status}>
+        <span className={styles.statusBadge} data-status={row.status}>{statusLabels[row.status]}</span>
       </td>
-
-      <td className="px-4 py-3">
-        <form
-          id={formId}
-          action={action}
-          className="space-y-2"
-        >
-          <input
-            type="hidden"
-            name="attendance_date"
-            value={row.date}
-          />
-
-          <input
-            type="hidden"
-            name="meal"
-            value={row.meal}
-          />
-
-          <button
-            type="submit"
-            disabled={pending}
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-          >
-            <Save size={15} />
-            {pending ? "Saving..." : "Save Row"}
+      <td role="cell" className={styles.actions}>
+        <form id={formId} action={action} aria-busy={pending}>
+          <input type="hidden" name="attendance_date" value={row.date} />
+          <input type="hidden" name="meal" value={row.meal} />
+          <button type="submit" className="work-button work-primary"
+            disabled={pending || !Object.values(drafts).some((value) => value !== "")}>
+            <Save size={16} aria-hidden="true" /> {pending ? "Saving…" : "Save Row"}
           </button>
-
-          {state.message ? (
-            <p
-              className={`text-xs ${
-                state.success
-                  ? "text-emerald-700"
-                  : "text-red-700"
-              }`}
-            >
-              {state.message}
-            </p>
-          ) : null}
+          <ActionFeedback message={state.message} success={state.success} />
         </form>
       </td>
     </tr>
   );
 }
 
-export default function MonthlyMealAttendance({
-  monthLabel,
-  monthValue,
-  prevMonthValue,
-  nextMonthValue,
-  todayRowId,
-  companies,
-  rows,
-  recordedCount,
-  partialCount,
-  missingCount,
-}: {
+export default function MonthlyMealAttendance({ month, monthLabel, today, previous, next, view }: {
+  month: string;
   monthLabel: string;
-  monthValue: string;
-  prevMonthValue: string;
-  nextMonthValue: string;
-  todayRowId: string;
-  companies: CompanyColumn[];
-  rows: MealRow[];
-  recordedCount: number;
-  partialCount: number;
-  missingCount: number;
+  today: string;
+  previous?: string;
+  next?: string;
+  view: AttendanceMonthView;
 }) {
-  useEffect(() => {
-    const rowId = window.location.hash.slice(1);
-    if (rowId.startsWith(monthValue + "-")) {
-      // The table may finish streaming after navigation handles the fragment.
-      document.getElementById(rowId)?.scrollIntoView({ block: "center", inline: "nearest" });
-    }
-  }, [monthValue]);
+  const { companyOptions, companies, columns, filters, rows, totals } = view;
+  const [selectedId, setSelectedId] = useState("");
+  const [savedId, setSavedId] = useState("");
+  const targetId = useSyncExternalStore(subscribeToHash, () => window.location.hash.slice(1), () => "");
+  const targetExists = rows.some(({ id }) => id === targetId);
+  const scrollTarget = targetExists || targetId === registerId ? targetId : "";
+  const todayRow = rows.find(({ date }) => date === today);
+  const selectedRow = rows.find(({ id }) => id === selectedId)
+    ?? (targetExists ? rows.find(({ id }) => id === targetId) : undefined)
+    ?? todayRow ?? rows[0];
+  const rowsByDay = new Map<string, MealRow[]>();
+  for (const row of rows) {
+    const day = rowsByDay.get(row.date);
+    if (day) day.push(row);
+    else rowsByDay.set(row.date, [row]);
+  }
 
-  const goToToday = () => {
-    const element = document.getElementById(todayRowId);
-    if (element) {
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    }
-  };
+  useEffect(() => {
+    if (!scrollTarget) return;
+    const frame = requestAnimationFrame(() => scrollToRow(scrollTarget));
+    return () => cancelAnimationFrame(frame);
+  }, [scrollTarget]);
+
+  const query = attendanceQuery(month, filters);
+  const filtered = Boolean(filters.company || filters.meal || filters.status);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
-              Restaurant GPP
-            </p>
+    <div className="operations-page min-w-0">
+      <PageHeading title="Monthly Meal Attendance" description={<time dateTime={month}>{monthLabel}</time>} actions={
+        <>
+          <nav className={styles.monthNav} aria-label="Attendance months">
+            {previous && <Link href={`${monthlyAttendancePath}?${attendanceQuery(previous, filters)}`} className="work-button" aria-label="Previous month">
+              <ChevronLeft size={16} aria-hidden="true" /> Previous
+            </Link>}
+            {next && <Link href={`${monthlyAttendancePath}?${attendanceQuery(next, filters)}`} className="work-button" aria-label="Next month">
+              Next <ChevronRight size={16} aria-hidden="true" />
+            </Link>}
+          </nav>
+          {todayRow ? <button type="button" className="work-button" onClick={() => {
+            setSelectedId(todayRow.id);
+            requestAnimationFrame(() => scrollToRow(todayRow.id));
+          }}>Go to Today</button> : <Link className="work-button" href={monthlyAttendanceHref(today, filters.meal)}>Go to Today</Link>}
+          <a href={`${monthlyAttendancePath}/export?${query}`} className="work-button work-primary">
+            <Download size={16} aria-hidden="true" /> Export Excel
+          </a>
+        </>
+      } />
 
-            <h1 className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
-              Monthly Meal Attendance
-            </h1>
+      <form key={query} action={`${monthlyAttendancePath}#${registerId}`} method="get" className={`work-panel ${styles.filters}`} aria-label="Attendance filters">
+        <input type="hidden" name="month" value={month} />
+        <div className={styles.filterField}>
+          <label htmlFor="attendance-company">Company</label>
+          <select id="attendance-company" name="company" defaultValue={filters.company ?? ""}>
+            <option value="">All companies</option>
+            {companyOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterField}>
+          <label htmlFor="attendance-meal">Meal</label>
+          <select id="attendance-meal" name="meal" defaultValue={filters.meal ?? ""}>
+            <option value="">All meals</option>
+            {meals.map((meal) => <option key={meal} value={meal}>{mealLabels[meal]}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterField}>
+          <label htmlFor="attendance-status">Status</label>
+          <select id="attendance-status" name="status" defaultValue={filters.status ?? ""}>
+            <option value="">All statuses</option>
+            {attendanceStatuses.map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
+          </select>
+        </div>
+        <div className={styles.filterActions}>
+          <button type="submit" className="work-button">Apply Filters</button>
+          {filtered && <Link className="ledger-link" href={`${monthlyAttendancePath}?${attendanceQuery(month)}`}>Clear Filters</Link>}
+        </div>
+      </form>
 
-            <p className="mt-2 text-sm text-slate-600">
-              Review and update meal counts for an entire month.
-              Each company shows only its active groups.
-            </p>
-          </div>
+      {companies.length > 0 && <SummaryStrip items={attendanceStatuses.map((status) => ({
+        label: statusLabels[status], value: totals[status],
+      }))} />}
 
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/dashboard/monthly-attendance?month=${prevMonthValue}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              <ChevronLeft size={16} />
-              Previous
-            </Link>
+      {savedId && !rows.some(({ id }) => id === savedId) &&
+        <ActionFeedback message="Meal row saved successfully." success />}
 
-            <div className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
-              <CalendarDays size={16} />
-              {monthLabel}
+      {selectedRow ? (
+        <section id={registerId} className={`work-panel ${styles.register}`} aria-label="Attendance register">
+          <div className={styles.registerHeader}>
+            <p id="attendance-count-help">A dash (—) means no count was saved. Enter 0 to record zero attendance.</p>
+            <div className={styles.rowPicker}>
+              <label htmlFor="attendance-row">Meal to edit</label>
+              <select id="attendance-row" value={selectedRow.id} onChange={(event) => setSelectedId(event.currentTarget.value)}>
+                {rows.map((row) => <option key={row.id} value={row.id}>
+                  {dateLabel(row.date)} · {mealLabels[row.meal]} · {statusLabels[row.status]}
+                </option>)}
+              </select>
             </div>
-
-            <Link
-              href={`/dashboard/monthly-attendance?month=${nextMonthValue}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              Next
-              <ChevronRight size={16} />
-            </Link>
-
-            <button
-              type="button"
-              onClick={goToToday}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
-            >
-              Go to Today
-            </button>
-
-            <a
-              href={`/dashboard/monthly-attendance/export?month=${monthValue}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900"
-            >
-              <Download size={16} />
-              Export Excel
-            </a>
           </div>
-        </div>
-      </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <p className="text-sm text-slate-500">
-            Recorded Rows
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-emerald-800">
-            {recordedCount}
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <p className="text-sm text-slate-500">
-            Needs Review
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-amber-700">
-            {partialCount}
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-          <p className="text-sm text-slate-500">
-            Missing Rows
-          </p>
-          <p className="mt-2 text-3xl font-extrabold text-rose-700">
-            {missingCount}
-          </p>
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <p className="text-sm text-slate-600">
-            Super admins can edit past and current meals and enter tomorrow’s breakfast in advance.
-            Changes are saved <strong>one meal row at a time</strong>.
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="min-w-[1100px] w-full border-collapse text-sm">
-            <thead>
-              <tr className="bg-emerald-900 text-white">
-                <th
-                  rowSpan={2}
-                  className="min-w-[150px] border-r border-emerald-800 px-4 py-3 text-left sm:sticky sm:left-0 sm:z-20"
-                >
-                  Date
-                </th>
-
-                <th
-                  rowSpan={2}
-                  className="min-w-[100px] border-r border-emerald-800 px-4 py-3 text-left sm:sticky sm:left-[150px] sm:z-20"
-                >
-                  Meal
-                </th>
-
-                {companies.map((company) => (
-                  <th
-                    key={company.id}
-                    colSpan={company.groups.length}
-                    className="border-r border-emerald-800 px-4 py-3 text-center"
-                  >
-                    {company.name}
-                  </th>
-                ))}
-
-                <th
-                  rowSpan={2}
-                  className="border-r border-emerald-800 px-4 py-3 text-center"
-                >
-                  Status
-                </th>
-
-                <th
-                  rowSpan={2}
-                  className="px-4 py-3 text-center"
-                >
-                  Action
-                </th>
-              </tr>
-
-              <tr className="bg-emerald-800 text-emerald-50">
-                {companies.map((company) =>
-                  company.groups.map((group) => (
-                    <th
-                      key={`${company.id}-${group.id}`}
-                      className="border-r border-emerald-700 px-2 py-2 text-center text-xs font-semibold"
-                    >
-                      {group.name}
+          <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Meal attendance counts">
+            <table role="table" className={styles.table} aria-describedby="attendance-count-help">
+              <caption className="sr-only">Meal attendance for {monthLabel}</caption>
+              <colgroup span={1} />
+              {companies.map(({ id, groups }) => <colgroup key={id} span={groups.length} />)}
+              <colgroup span={2} />
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" rowSpan={2}>Meal</th>
+                  {companies.map(({ id, name, groups }) =>
+                    <th key={id} scope="colgroup" colSpan={groups.length}><bdi>{name}</bdi></th>)}
+                  <th scope="col" rowSpan={2}>Status</th>
+                  <th scope="col" rowSpan={2}>Action</th>
+                </tr>
+                <tr role="row">
+                  {columns.map((column) => <th key={column.companyId + ":" + column.groupId} scope="col"><bdi>{column.groupName}</bdi></th>)}
+                </tr>
+              </thead>
+              {Array.from(rowsByDay, ([date, dayRows]) => (
+                <tbody key={date} role="rowgroup" className={styles.dayGroup}
+                  data-selected={date === selectedRow.date ? "true" : undefined}>
+                  <tr role="row" className={styles.dayHeader}>
+                    <th scope="rowgroup" colSpan={columns.length + 3}>
+                      <time dateTime={date} className={styles.dayDate}>{dateLabel(date)}</time>
                     </th>
-                  ))
-                )}
-              </tr>
-            </thead>
-
-            <tbody className="bg-white">
-              {rows.map((row) => (
-                <RowForm
-                  key={row.rowId}
-                  row={row}
-                  companies={companies}
-                />
+                  </tr>
+                  {dayRows.map((row) => <MealRowForm row={row} key={row.id} columns={columns}
+                    selected={row.id === selectedRow.id} targeted={row.id === targetId} onSaved={setSavedId} />)}
+                </tbody>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </table>
+          </div>
+        </section>
+      ) : (
+        <p id={registerId} className="work-panel p-4">{companies.length ? "No meal rows match these filters." : "No active attendance groups are configured."}</p>
+      )}
     </div>
   );
 }

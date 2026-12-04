@@ -1,0 +1,83 @@
+.currentMeal {
+  border-block-start: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.currentHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  padding: clamp(.85rem, 2.4vw, 1.35rem);
+}
+
+.currentIcon { margin-block-start: .18rem; color: var(--accent); }
+
+.currentHeading h1 { font-size: clamp(1.9rem, 4vw, 2.8rem); }
+
+.currentWindow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem .8rem;
+  margin-block-start: .35rem;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.mealDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-start: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.mealDetails > div { min-inline-size: 0; padding: .7rem clamp(.85rem, 2.4vw, 1.35rem); }
+.mealDetails > div + div { border-inline-start: 1px solid var(--line); }
+.mealDetails dt { color: var(--muted); font-size: .75rem; }
+.mealDetails dd { display: grid; gap: .15rem; margin-block-start: .25rem; font-size: .875rem; }
+.mealDetails dd strong { color: var(--forest); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.attendance, .schedule { min-inline-size: 0; overflow: hidden; }
+.sectionHeading { padding: .75rem 1rem; border-block-end: 1px solid var(--line); }
+.sectionHeading h2 { font: 700 1.35rem/1.1 var(--display-face); }
+.sectionHeading p {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+  margin-block-start: .3rem;
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.attendance :global(.summary-strip) { border: 0; border-block-end: 1px solid var(--line); border-radius: 0; }
+
+.scheduleList li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .55rem;
+  padding: .7rem 1rem;
+  font-size: .875rem;
+}
+
+.scheduleList li + li { border-block-start: 1px solid var(--line); }
+.scheduleList li > svg { margin-block-start: .12rem; color: var(--muted); }
+.scheduleList li[aria-current="true"] { background: var(--color-emerald-50); color: var(--forest); }
+.scheduleList li[aria-current="true"] > svg { color: var(--accent); }
+.scheduleList li p { margin-block-start: .15rem; color: var(--muted); font-size: .75rem; }
+
+.activeWindow {
+  align-self: center;
+  border-radius: var(--radius-xl);
+  padding: .25rem .45rem;
+  background: var(--color-emerald-100);
+  color: var(--color-emerald-900);
+  font-size: .6875rem;
+  font-weight: 700;
+}
+
+.loadError { padding: .85rem 1rem; color: var(--color-red-800); font-size: .875rem; }
+
+@media (width >= 60rem) {
+  .layout { grid-template-columns: minmax(0, 1fr) minmax(17rem, .48fr); }
+}

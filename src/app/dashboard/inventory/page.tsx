@@ -11,7 +11,11 @@ import InventoryManager, {
 } from "./inventory-manager";
 import styles from "./inventory.module.css";
 
-async function InventoryContent() {
+type InventoryPageProps = {
+  searchParams: Promise<{ status?: string | string[]; item?: string | string[] }>;
+};
+
+async function InventoryContent({ searchParams }: InventoryPageProps) {
   // Required because inventory and authentication
   // depend on the incoming request.
   await connection();
@@ -150,11 +154,18 @@ async function InventoryContent() {
   }
 
   // 5. Show the inventory dashboard.
+  const { status, item } = await searchParams;
+  const initialFilter = status === "attention" ? "attention" : "all";
+  const initialItemId = typeof item === "string" && item ? item : undefined;
+
   return (
     <InventoryManager
+      key={`${initialFilter}:${initialItemId ?? ""}`}
       items={items}
       adjustments={adjustments}
       isAdmin={isAdmin}
+      initialFilter={initialFilter}
+      initialItemId={initialItemId}
     />
   );
 }
@@ -165,10 +176,10 @@ function InventoryLoading() {
   );
 }
 
-export default function InventoryPage() {
+export default function InventoryPage({ searchParams }: InventoryPageProps) {
   return (
     <Suspense fallback={<InventoryLoading />}>
-      <InventoryContent />
+      <InventoryContent searchParams={searchParams} />
     </Suspense>
   );
 }

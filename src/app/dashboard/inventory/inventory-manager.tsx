@@ -41,9 +41,9 @@ export type InventoryAdjustment = {
 };
 
 const initialState: AdjustmentState = { success: false, message: "" };
-type Filter = StockStatus | "all";
+type Filter = StockStatus | "all" | "attention";
 type Sort = "name" | "balance" | "attention";
-const filters: Filter[] = ["all", "available", "low", "out", "inactive"];
+const filters = ["all", "available", "low", "out", "inactive"] as const;
 const attention: Record<StockStatus, number> = { out: 0, low: 1, available: 2, inactive: 3 };
 const collator = new Intl.Collator("ar", { numeric: true });
 const movementDate = new Intl.DateTimeFormat("en-GB", {
@@ -56,17 +56,21 @@ function stockStatus(item: InventoryItem): StockStatus {
   return item.is_low_stock ? "low" : "available";
 }
 
-export default function InventoryManager({ items, adjustments, isAdmin }: {
+export default function InventoryManager({ items, adjustments, isAdmin, initialFilter, initialItemId }: {
   items: InventoryItem[];
   adjustments: InventoryAdjustment[];
   isAdmin: boolean;
+  initialFilter: "all" | "attention";
+  initialItemId?: string;
 }) {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const [sort, setSort] = useState<Sort>("name");
+  const [filterOverride, setFilter] = useState<Filter>();
+  const [sort, setSort] = useState<Sort>(initialFilter === "attention" ? "attention" : "name");
   const [showMovements, setShowMovements] = useState(false);
   const [adjustmentItem, setAdjustmentItem] = useState<string | null>(null);
   const adjustButton = useRef<HTMLButtonElement>(null);
+  const filter = filterOverride ?? initialFilter;
+  const linkedItemId = filterOverride === undefined ? initialItemId : undefined;
 
   const { rows, counts, foodById } = useMemo(() => {
     const counts = { available: 0, low: 0, out: 0, inactive: 0 };
@@ -82,9 +86,10 @@ export default function InventoryManager({ items, adjustments, isAdmin }: {
 
   const visible = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return rows.filter(({ name, status }) =>
-      (filter === "all" || status === filter) && name.includes(query),
-    ).sort((a, b) => {
+    return rows.filter(({ item, name, status }) => {
+      const matchesStatus = filter === "attention" ? status === "low" || status === "out" : filter === "all" || status === filter;
+      return matchesStatus && (!linkedItemId || item.food_item_id === linkedItemId) && name.includes(query);
+    }).sort((a, b) => {
       // Only compare quantities that have the same stock unit.
       if (sort === "balance") {
         const unit = a.item.stock_unit.localeCompare(b.item.stock_unit);
@@ -106,7 +111,7 @@ export default function InventoryManager({ items, adjustments, isAdmin }: {
       consumed: item.consumed,
       adjusted: item.adjusted,
     }));
-  }, [rows, filter, search, sort]);
+  }, [rows, filter, linkedItemId, search, sort]);
 
   function openAdjustment(id = items[0]?.food_item_id) {
     if (id) setAdjustmentItem(id);
@@ -128,7 +133,7 @@ export default function InventoryManager({ items, adjustments, isAdmin }: {
         key: status,
         label: status === "all" ? "All items" : stockLabels[status],
         count: status === "all" ? items.length : counts[status],
-        selected: !showMovements && filter === status,
+        selected: !showMovements && !linkedItemId && filter === status,
         onClick: () => { setShowMovements(false); setFilter(status); },
       }))} />
 
@@ -139,7 +144,11 @@ export default function InventoryManager({ items, adjustments, isAdmin }: {
             <p className={styles.count} role="status">
               {showMovements ? `${adjustments.length} shown` : `${visible.length} of ${items.length} items`}
             </p>
+            {!showMovements && (linkedItemId || filter === "attention") && <span className={styles.count}>
+              {linkedItemId ? "Linked stock item" : "Low and out of stock"}
+            </span>}
           </div>
+          {!showMovements && (linkedItemId || filter === "attention") && <Link className="work-button" href="/dashboard/inventory" scroll={false}>Show All Items</Link>}
           {isAdmin && <div className={styles.viewSwitch} role="group" aria-label="Inventory view">
             <button type="button" aria-pressed={!showMovements} onClick={() => setShowMovements(false)}>Balances</button>
             <button type="button" aria-pressed={showMovements} onClick={() => setShowMovements(true)}>Adjustments</button>

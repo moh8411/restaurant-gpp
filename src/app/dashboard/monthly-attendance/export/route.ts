@@ -1,28 +1,27 @@
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
-import { meals } from "../attendance-rules";
-import { isAttendanceMonth, loadAttendanceMonth } from "../month-data";
+import { createClient } from "@/lib/supabase/server";
+import { mealLabels } from "../attendance-rules";
+import { attendanceMonthView, isAttendanceMonth, loadAttendanceMonth } from "../month-data";
 import { createAttendanceWorkbook } from "./workbook";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 export async function GET(request: Request) {
   await requireSuperAdmin();
-  const month = new URL(request.url).searchParams.get("month");
+  const query = new URL(request.url).searchParams;
+  const month = query.get("month");
   if (!month || !isAttendanceMonth(month)) {
     return new Response("Choose a valid attendance month.", { status: 400, headers });
   }
 
   try {
-    const { dates, companies, countsFor } = await loadAttendanceMonth(month);
+    const supabase = await createClient();
+    const { columns, rows } = attendanceMonthView(await loadAttendanceMonth(supabase, month), {
+      company: query.get("company"), meal: query.get("meal"), status: query.get("status"),
+    });
     const workbook = createAttendanceWorkbook(
-      ["Date", "Meal", ...companies.flatMap(({ name }) => [name + " - Iraqi", name + " - Pakistani"])],
-      dates.flatMap((date) => meals.map((meal) => [
-        date, meal[0].toUpperCase() + meal.slice(1),
-        ...companies.flatMap(({ id }) => {
-          const { iraqi, pakistani } = countsFor(id, date, meal);
-          return [iraqi, pakistani];
-        }),
-      ])),
+      ["Date", "Meal", ...columns.map(({ companyName, groupName }) => `${companyName} - ${groupName}`)],
+      rows.map(({ date, meal, values }) => [date, mealLabels[meal], ...values.map((value) => value ?? "—")]),
     );
 
     return new Response(new Uint8Array(workbook), {

@@ -39,6 +39,7 @@ async function adminClient() {
 }
 
 function refresh() {
+  revalidatePath("/dashboard");
   revalidatePath("/dashboard/companies");
   revalidatePath("/dashboard/monthly-attendance");
   revalidatePath("/dashboard/member");

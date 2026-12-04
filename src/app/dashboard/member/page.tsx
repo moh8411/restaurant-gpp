@@ -1,42 +1,68 @@
+
 import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import {
-  Clock3,
-  LockKeyhole,
-  Moon,
-  Sun,
-  Sunrise,
-  type LucideIcon,
-} from "lucide-react";
+
 import { createClient } from "@/lib/supabase/server";
-import {
-  attendanceTotals, formatAttendanceCount, formatMealDate, MealAttendanceTable, type AttendanceRow,
-} from "@/components/meal-attendance-table";
-import { shiftCalendarDay } from "@/lib/calendar-date";
-import type { Meal } from "../monthly-attendance/attendance-rules";
 import { MemberDashboardRefresh } from "./member-dashboard-refresh";
 
-const mealWindows = {
-  breakfast: { label: "Breakfast", start: 19 * 60, icon: Sunrise },
-  lunch: { label: "Lunch", start: 6 * 60, icon: Sun },
-  dinner: { label: "Dinner", start: 11 * 60, icon: Moon },
-} satisfies Record<Meal, { label: string; start: number; icon: LucideIcon }>;
+type Meal = "breakfast" | "lunch" | "dinner";
 
-const windowTime = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", hour12: true });
-const windowEnd = {
-  breakfast: mealWindows.lunch.start,
-  lunch: mealWindows.dinner.start,
-  dinner: mealWindows.breakfast.start,
+type Choice =
+  | "breakfast-today"
+  | "lunch"
+  | "dinner"
+  | "breakfast-tomorrow";
+
+type AttendanceRow = {
+  company_id: string;
+  company_name: string;
+  category_id: string;
+  category_name: string;
+  head_count: number | null;
 };
 
-function displayWindow(meal: Meal) {
-  const start = windowTime.format(new Date(mealWindows[meal].start * 60_000));
-  const end = windowTime.format(new Date(windowEnd[meal] * 60_000));
-  return start + " – " + end;
-}
+type Group = {
+  id: string;
+  name: string;
+  count: number | null;
+};
 
-// All dates and times are evaluated on the server in Baghdad time.
+type Company = {
+  id: string;
+  name: string;
+  groups: Group[];
+};
+
+type MealOption = {
+  value: Choice;
+  label: string;
+};
+
+const mealOptions: MealOption[] = [
+  {
+    value: "breakfast-today",
+    label: "Today Breakfast",
+  },
+  {
+    value: "lunch",
+    label: "Lunch",
+  },
+  {
+    value: "dinner",
+    label: "Dinner",
+  },
+  {
+    value: "breakfast-tomorrow",
+    label: "Tomorrow Breakfast",
+  },
+];
+
+// -------------------------------------------
+// Baghdad date and time
+// -------------------------------------------
+
 function baghdadNow(now: Date) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Baghdad",
@@ -48,161 +74,495 @@ function baghdadNow(now: Date) {
     hourCycle: "h23",
   }).formatToParts(now);
 
-  const part = (type: string) =>
-    parts.find((item) => item.type === type)?.value ?? "";
+  const get = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
 
   return {
-    today: `${part("year")}-${part("month")}-${part("day")}`,
-    minuteOfDay: Number(part("hour")) * 60 + Number(part("minute")),
-    clock: new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Baghdad",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }).format(now),
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    minute:
+      Number(get("hour")) * 60 +
+      Number(get("minute")),
   };
 }
 
-function chooseWindow(today: string, minuteOfDay: number) {
-  if (minuteOfDay >= mealWindows.breakfast.start || minuteOfDay < mealWindows.lunch.start) {
-    const date = minuteOfDay >= mealWindows.breakfast.start ? shiftCalendarDay(today, 1) : today;
-    return { meal: "breakfast" as const, date, title: date === today ? "This Morning’s Breakfast" : "Tomorrow’s Breakfast" };
-  }
-  return minuteOfDay < mealWindows.dinner.start
-    ? { meal: "lunch" as const, date: today, title: "Today’s Lunch" }
-    : { meal: "dinner" as const, date: today, title: "Today’s Dinner" };
+function addDay(date: string) {
+  const [year, month, day] = date
+    .split("-")
+    .map(Number);
+
+  return new Date(
+    Date.UTC(year, month - 1, day + 1)
+  )
+    .toISOString()
+    .slice(0, 10);
 }
 
-async function MemberDashboardContent() {
-  // Dynamic request-time rendering for the Baghdad clock and daily data.
+function formatDate(date: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00Z`));
+}
+
+function displayCount(value: number | null) {
+  return value === null
+    ? "—"
+    : value.toLocaleString("en-US");
+}
+
+// -------------------------------------------
+// Automatically select meal
+// -------------------------------------------
+
+function getAutoChoice(minute: number): Choice {
+  if (minute >= 19 * 60) {
+    return "breakfast-tomorrow";
+  }
+
+  if (minute < 6 * 60) {
+    return "breakfast-today";
+  }
+
+  if (minute < 11 * 60) {
+    return "lunch";
+  }
+
+  return "dinner";
+}
+
+// Next meal transition for auto refresh
+function getNextWindowAt(
+  now: Date,
+  minute: number
+) {
+  const nextMinute =
+    minute >= 19 * 60
+      ? 30 * 60
+      : minute < 6 * 60
+        ? 6 * 60
+        : minute < 11 * 60
+          ? 11 * 60
+          : 19 * 60;
+
+  const millisecondsIntoMinute =
+    now.getUTCSeconds() * 1000 +
+    now.getUTCMilliseconds();
+
+  return (
+    now.getTime() +
+    (nextMinute - minute) * 60_000 -
+    millisecondsIntoMinute
+  );
+}
+
+// -------------------------------------------
+// Sum a group across all companies
+// -------------------------------------------
+
+function sumCategory(
+  companies: Company[],
+  categoryName: string
+): number | null {
+  let total = 0;
+  let hasRecordedValue = false;
+
+  for (const company of companies) {
+    for (const group of company.groups) {
+      if (
+        group.name.trim().toLowerCase() ===
+          categoryName.toLowerCase() &&
+        group.count !== null
+      ) {
+        total += group.count;
+        hasRecordedValue = true;
+      }
+    }
+  }
+
+  return hasRecordedValue ? total : null;
+}
+
+// -------------------------------------------
+// Member Dashboard
+// -------------------------------------------
+
+async function MemberContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ meal?: string }>;
+}) {
   await connection();
 
+  const params = await searchParams;
   const supabase = await createClient();
-  const { data: auth, error: authError } = await supabase.auth.getUser();
-  if (authError || !auth.user) redirect("/login");
 
-  // Enforce Member-only access on the server, not just in the menu.
-  const { data: profile, error: profileError } = await supabase
+  // Check authentication
+  const {
+    data: auth,
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !auth.user) {
+    redirect("/login");
+  }
+
+  // Check Member permissions
+  const {
+    data: profile,
+    error: profileError,
+  } = await supabase
     .from("profiles")
     .select("role, is_active")
     .eq("id", auth.user.id)
     .maybeSingle();
 
   if (profileError) {
-    console.error("Member dashboard profile error:", profileError.message);
-    return (
-      <p className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-800">
-        Unable to verify your account. Refresh the page to try again.
-      </p>
+    console.error(
+      "Member profile error:",
+      profileError.message
     );
-  }
-  if (!profile?.is_active) redirect("/login");
-  if (profile.role !== "member") redirect("/dashboard");
 
-  const current = baghdadNow(new Date());
-  const selected = chooseWindow(current.today, current.minuteOfDay);
-
-  const { data, error } = await supabase.rpc("get_gpp_member_attendance");
-  if (error || !Array.isArray(data)) {
-    console.error("Member dashboard attendance error:", error?.message);
     return (
-      <p role="alert" className="work-panel p-4 text-sm text-red-800">
-        Unable to load attendance. Refresh the page to try again.
+      <p className="p-3 text-sm text-red-700">
+        Unable to verify account.
       </p>
     );
   }
 
-  const rows = (data as AttendanceRow[]).filter(
-    (row) => row.attendance_date === selected.date && row.meal === selected.meal
+  if (!profile?.is_active) {
+    redirect("/login");
+  }
+
+  if (profile.role !== "member") {
+    redirect("/dashboard");
+  }
+
+  // Baghdad time
+  const now = new Date();
+  const baghdad = baghdadNow(now);
+
+  const autoChoice = getAutoChoice(
+    baghdad.minute
   );
 
-  const totals = attendanceTotals(rows);
-  const { icon: Icon } = mealWindows[selected.meal];
+  // Manually selected meal
+  const requestedChoice = mealOptions.find(
+    (option) => option.value === params.meal
+  )?.value;
+
+  const choice = requestedChoice ?? autoChoice;
+
+  const selectedOption = mealOptions.find(
+    (option) => option.value === choice
+  )!;
+
+  const selectedDate =
+    choice === "breakfast-tomorrow"
+      ? addDay(baghdad.date)
+      : baghdad.date;
+
+  const selectedMeal: Meal =
+    choice.startsWith("breakfast")
+      ? "breakfast"
+      : choice === "lunch"
+        ? "lunch"
+        : "dinner";
+
+  // -------------------------------------------
+  // Read attendance from new Supabase table
+  // -------------------------------------------
+
+  const { data, error } = await supabase.rpc(
+    "get_gpp_member_group_attendance",
+    {
+      p_attendance_date: selectedDate,
+      p_meal: selectedMeal,
+    }
+  );
+
+  if (error || !Array.isArray(data)) {
+    console.error(
+      "Member attendance error:",
+      error?.message
+    );
+
+    return (
+      <p className="p-3 text-sm text-red-700">
+        Unable to load attendance.
+      </p>
+    );
+  }
+
+  // -------------------------------------------
+  // Group attendance by company
+  // -------------------------------------------
+
+  const companyMap = new Map<string, Company>();
+
+  for (const row of data as AttendanceRow[]) {
+    let company = companyMap.get(row.company_id);
+
+    if (!company) {
+      company = {
+        id: row.company_id,
+        name: row.company_name,
+        groups: [],
+      };
+
+      companyMap.set(
+        row.company_id,
+        company
+      );
+    }
+
+    company.groups.push({
+      id: row.category_id,
+      name: row.category_name,
+      count: row.head_count,
+    });
+  }
+
+  const companies = [...companyMap.values()].sort(
+    (a, b) => a.name.localeCompare(b.name)
+  );
+
+  // Show Iraqi, Pakistani first.
+  // Other active groups follow alphabetically.
+  const groupPriority = (name: string) => {
+    const value = name.trim().toLowerCase();
+
+    if (value === "iraqi") return 0;
+    if (value === "pakistani") return 1;
+
+    return 2;
+  };
+
+  for (const company of companies) {
+    company.groups.sort((a, b) => {
+      const priority =
+        groupPriority(a.name) -
+        groupPriority(b.name);
+
+      return priority !== 0
+        ? priority
+        : a.name.localeCompare(b.name);
+    });
+  }
+
+  // Iraqi and Pakistani totals
+  const iraqiTotal = sumCategory(
+    companies,
+    "Iraqi"
+  );
+
+  const pakistaniTotal = sumCategory(
+    companies,
+    "Pakistani"
+  );
+
+  // -------------------------------------------
+  // Page design
+  // -------------------------------------------
 
   return (
-    <div className="operations-page">
-      <MemberDashboardRefresh />
+    <main className="mx-auto w-full max-w-5xl min-w-0 space-y-3 pb-6">
 
-      <header className="page-heading">
-        <div>
-          <h1>Member Meal Dashboard</h1>
-          <p>Review company attendance for the current meal window.</p>
-          <p className="flex items-center gap-2"><Clock3 size={16} aria-hidden="true" /> {current.clock} · Baghdad</p>
+      <MemberDashboardRefresh
+        nextWindowAt={getNextWindowAt(
+          now,
+          baghdad.minute
+        )}
+      />
+
+      {/* Meal header and totals */}
+      <header className="rounded-xl bg-emerald-950 p-3 text-white sm:p-4">
+
+        <h1 className="text-lg font-bold sm:text-xl">
+          {selectedOption.label}
+        </h1>
+
+        <p className="mt-1 text-xs text-emerald-100">
+          {formatDate(selectedDate)}
+        </p>
+
+        {/* Iraqi and Pakistani summary */}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+
+          <div className="rounded-lg bg-white px-3 py-2 text-slate-900">
+            <p className="text-xs font-medium text-slate-500">
+              Iraqi
+            </p>
+
+            <p className="mt-1 text-2xl font-extrabold tabular-nums">
+              {displayCount(iraqiTotal)}
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-white px-3 py-2 text-slate-900">
+            <p className="text-xs font-medium text-slate-500">
+              Pakistani
+            </p>
+
+            <p className="mt-1 text-2xl font-extrabold tabular-nums">
+              {displayCount(pakistaniTotal)}
+            </p>
+          </div>
+
         </div>
       </header>
 
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
-        <section aria-labelledby="current-meal" className="work-panel min-w-0 overflow-hidden">
-          <header className="member-current-head">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="current-meal" className="flex items-center gap-2">
-                <Icon size={22} aria-hidden="true" className="text-emerald-800" /> {selected.title}
-              </h2>
-              <time dateTime={selected.date} className="text-sm text-slate-600">{formatMealDate(selected.date)}</time>
-            </div>
-            <p>Display window {displayWindow(selected.meal)}</p>
-          </header>
-          <dl className="grid grid-cols-2 divide-x divide-slate-200 border-y border-slate-200 bg-slate-50">
-            <div className="min-w-0 px-3 py-3">
-              <dt className="text-xs text-emerald-900 sm:text-sm">Recorded Iraqi</dt>
-              <dd className="mt-1 text-2xl font-bold tabular-nums text-emerald-950 [overflow-wrap:anywhere]">{formatAttendanceCount(totals.iraqi)}</dd>
-            </div>
-            <div className="min-w-0 px-3 py-3">
-              <dt className="text-xs text-emerald-900 sm:text-sm">Recorded Pakistani</dt>
-              <dd className="mt-1 text-2xl font-bold tabular-nums text-emerald-950 [overflow-wrap:anywhere]">{formatAttendanceCount(totals.pakistani)}</dd>
-            </div>
-          </dl>
-          <h3 id="company-attendance" className="border-b border-slate-200 px-4 py-3 font-bold">Company Attendance</h3>
-          <MealAttendanceTable titleId="company-attendance" rows={rows} />
-        </section>
+      {/* ----------------------------------- */}
+      {/* COMPACT HORIZONTAL COMPANY CARDS    */}
+      {/* ----------------------------------- */}
 
-        <section aria-labelledby="meal-schedule" className="work-panel overflow-hidden">
-          <header className="meal-section-head">
-            <h2 id="meal-schedule" className="font-bold">Attendance Display Schedule</h2>
-            <p className="text-xs text-slate-600">Baghdad time</p>
-          </header>
-          <ul className="grid divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 xl:grid-cols-1 xl:divide-x-0 xl:divide-y">
-            {(["breakfast", "lunch", "dinner"] as const).map((meal) => {
-              const { label, icon: RuleIcon } = mealWindows[meal];
-              const isCurrent = selected.meal === meal;
-              return (
-                <li key={meal} aria-current={isCurrent ? "true" : undefined}
-                  className={`flex min-w-0 items-start gap-3 px-4 py-3 text-sm ${isCurrent ? "bg-emerald-50 text-emerald-950" : "text-slate-700"}`}>
-                  <RuleIcon size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-                  <div>
-                    <p className="font-semibold">{label}</p>
-                    <p className="mt-0.5 text-xs">{displayWindow(meal)}</p>
-                    {isCurrent && <p className="mt-1 text-xs font-semibold text-emerald-800">Showing now</p>}
+      <section className="space-y-2">
+
+        {companies.map((company) => (
+          <article
+            key={company.id}
+            className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:gap-4"
+          >
+
+            {/* Company name */}
+            <h2
+              className="w-16 shrink-0 break-words text-sm font-bold text-emerald-900 sm:w-28"
+              title={company.name}
+            >
+              {company.name}
+            </h2>
+
+            {/* Horizontal attendance groups */}
+            <div className="min-w-0 flex-1 overflow-x-auto">
+
+              <div className="flex w-max min-w-full items-center gap-2">
+
+                {company.groups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                  >
+
+                    <span className="text-xs font-medium text-slate-500">
+                      {group.name}
+                    </span>
+
+                    <strong
+                      className={`text-base font-bold tabular-nums ${
+                        group.count === null
+                          ? "text-slate-400"
+                          : "text-slate-900"
+                      }`}
+                    >
+                      {displayCount(group.count)}
+                    </strong>
+
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      </div>
+                ))}
 
-      <p className="flex items-start gap-2 text-xs text-slate-600">
-        <LockKeyhole size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Saved counts refresh every minute.
-      </p>
-    </div>
+              </div>
+            </div>
+
+          </article>
+        ))}
+
+        {companies.length === 0 && (
+          <p className="py-4 text-center text-sm text-slate-500">
+            No attendance data.
+          </p>
+        )}
+
+      </section>
+
+      {/* ----------------------------------- */}
+      {/* MEAL SELECTION AT BOTTOM            */}
+      {/* ----------------------------------- */}
+
+      <nav
+        aria-label="Select meal"
+        className="space-y-2 pt-2"
+      >
+
+        <div className="flex items-center justify-between">
+
+          <h2 className="text-sm font-semibold text-slate-800">
+            Select Meal
+          </h2>
+
+          <Link
+            href="/dashboard/member"
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              !requestedChoice
+                ? "bg-emerald-100 text-emerald-800"
+                : "text-emerald-700 hover:bg-emerald-50"
+            }`}
+          >
+            Auto
+          </Link>
+
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+
+          {mealOptions.map((option) => {
+            const active = choice === option.value;
+
+            return (
+              <Link
+                key={option.value}
+                href={`/dashboard/member?meal=${option.value}`}
+                aria-current={
+                  active ? "page" : undefined
+                }
+                className={`flex min-h-10 items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold transition ${
+                  active
+                    ? "border-emerald-800 bg-emerald-800 text-white"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
+                }`}
+              >
+                {option.label}
+              </Link>
+            );
+          })}
+
+        </div>
+
+      </nav>
+
+    </main>
   );
 }
+
+// -------------------------------------------
+// Loading
+// -------------------------------------------
 
 function Loading() {
   return (
-    <div className="space-y-4" role="status" aria-label="Loading member attendance">
-      <div className="h-12 w-full max-w-72 motion-safe:animate-pulse rounded-xl bg-slate-200" />
-      <div className="h-36 motion-safe:animate-pulse rounded-2xl bg-slate-100" />
-      <div className="h-60 motion-safe:animate-pulse rounded-2xl bg-slate-100" />
+    <div className="space-y-3 animate-pulse">
+      <div className="h-32 rounded-xl bg-slate-200" />
+
+      <div className="h-14 rounded-xl bg-slate-100" />
+      <div className="h-14 rounded-xl bg-slate-100" />
+      <div className="h-14 rounded-xl bg-slate-100" />
     </div>
   );
 }
 
-export default function MemberDashboardPage() {
+// -------------------------------------------
+// Main page
+// -------------------------------------------
+
+export default function MemberDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ meal?: string }>;
+}) {
   return (
     <Suspense fallback={<Loading />}>
-      <MemberDashboardContent />
+      <MemberContent searchParams={searchParams} />
     </Suspense>
   );
 }

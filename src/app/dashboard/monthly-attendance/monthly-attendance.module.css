@@ -1,0 +1,137 @@
+.monthNav, .filterActions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: .75rem;
+  padding: .75rem;
+}
+
+.filterField, .rowPicker {
+  display: grid;
+  min-inline-size: 0;
+  gap: .25rem;
+  font-size: .8125rem;
+  font-weight: 650;
+}
+
+.filters select, .rowPicker select, .countField input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  padding: .4rem .5rem;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.register { min-inline-size: 0; }
+
+.registerHeader {
+  display: grid;
+  gap: .75rem;
+  padding: .75rem 1rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.registerHeader p { color: var(--muted); font-size: .8125rem; }
+
+.table, .table tbody { display: block; }
+.table { inline-size: 100%; font-size: .875rem; }
+.table thead, .row { display: none; }
+.row[data-selected="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.dayHeader th {
+  padding: .55rem 1rem;
+  border-block-end: 1px solid var(--line);
+  color: var(--forest);
+  background: var(--color-emerald-50);
+  text-align: start;
+  font-weight: 700;
+}
+.dayDate { display: inline-block; }
+
+.row :is(td, th) { text-align: start; }
+.meal, .status { padding: .55rem 1rem; }
+.meal { grid-column: 1; grid-row: 1; align-self: center; font-size: 1rem; font-weight: 700; }
+.status { grid-column: 2; grid-row: 1; align-self: center; }
+.statusBadge {
+  display: inline-block;
+  padding: .2rem .5rem;
+  border-radius: var(--radius-xl);
+  color: var(--color-emerald-900);
+  background: var(--color-emerald-50);
+  font-size: .75rem;
+  font-weight: 700;
+}
+.statusBadge[data-status="partial"] { color: var(--color-amber-900); background: var(--color-amber-50); }
+.statusBadge[data-status="missing"] { color: var(--color-red-900); background: var(--color-red-50); }
+
+.count {
+  grid-column: 1 / -1;
+  border-block-start: 1px solid var(--line);
+  padding: .55rem 1rem;
+}
+.countField { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .75rem; }
+.countLabel { display: grid; overflow-wrap: anywhere; }
+.countLabel > bdi { color: var(--muted); font-size: .75rem; }
+.countField input { font-variant-numeric: tabular-nums; text-align: end; }
+.countField input::placeholder { color: var(--muted); opacity: 1; }
+.countField input[data-edited="true"] { border-color: var(--focus); background: var(--color-emerald-50); }
+
+.actions {
+  grid-column: 1 / -1;
+  position: sticky;
+  z-index: 1;
+  inset-block-end: calc(3.75rem + env(safe-area-inset-bottom));
+  padding: .65rem 1rem;
+  border-block-start: 1px solid var(--line);
+  background: var(--surface);
+}
+.actions form { display: grid; gap: .35rem; }
+.actions button { justify-content: center; }
+.tableScroll:focus-visible { outline-offset: -3px; }
+
+@media (width < 48rem) {
+  .table .dayGroup:not([data-selected="true"]) { display: none; }
+  .dayHeader, .dayHeader th { display: block; }
+  .countField input { scroll-margin-block-end: 4.75rem; }
+}
+
+@media (width >= 48rem) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .rowPicker, .countLabel { display: none; }
+  .tableScroll { overflow-x: auto; }
+  .table {
+    display: table;
+    inline-size: 100%;
+    border-collapse: collapse;
+  }
+  .table thead { display: table-header-group; }
+  .table thead th {
+    min-inline-size: 5rem;
+    padding: .55rem .75rem;
+    border: 1px solid var(--line);
+    background: var(--color-emerald-950);
+    color: white;
+    text-align: start;
+  }
+  .table thead tr:nth-child(2) th { background: var(--color-emerald-900); }
+  .table tbody { display: table-row-group; }
+  .dayGroup + .dayGroup .dayHeader th { border-block-start: 2px solid var(--color-emerald-400); }
+  .dayDate { position: sticky; inset-inline-start: 1rem; }
+  .table .row { display: table-row; }
+  .table .row :is(td, th) { padding: .4rem .65rem; border-block-end: 1px solid var(--line); }
+  .row[data-targeted="true"] .meal { box-shadow: inset 3px 0 var(--accent); background: var(--color-emerald-50); }
+  .meal { font-size: .875rem; }
+  .count { min-inline-size: 6rem; }
+  .countField { display: block; }
+  .countField input { max-inline-size: 8rem; }
+  .actions { position: static; min-inline-size: 8rem; }
+  .actions button { justify-self: start; white-space: nowrap; }
+}

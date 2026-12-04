@@ -9,6 +9,7 @@ import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
 import DashboardOverview, {
   type DashboardStockItem,
 } from "./dashboard-overview";
+import { loadMealAttention } from "./meal-attention";
 
 import type { ReportsData } from "./reports/reports-dashboard";
 
@@ -108,6 +109,7 @@ async function DashboardContent() {
     weekResult,
     inventoryResult,
     companiesResult,
+    mealAttention,
   ] = await Promise.all([
     // Today's attendance, purchases,
     // consumption, and company totals.
@@ -133,6 +135,11 @@ async function DashboardContent() {
         head: true,
       })
       .eq("is_active", true),
+
+    loadMealAttention(supabase, today).catch((error: unknown) => {
+      console.error("Dashboard meal attention load failed:", error);
+      return null;
+    }),
   ]);
 
   // ========================================
@@ -231,6 +238,7 @@ async function DashboardContent() {
       weeklyReport={weekResult.data}
       inventory={inventory}
       activeCompanies={companiesResult.count ?? 0}
+      mealAttention={mealAttention}
     />
   );
 }

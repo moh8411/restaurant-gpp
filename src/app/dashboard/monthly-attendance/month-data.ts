@@ -1,54 +1,111 @@
 import "server-only";
 
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
+import { attendanceStatuses, meals, type Meal } from "./attendance-rules";
+
+const pageSize = 500;
+
+async function readRows<Row>(loadPage: (from: number, to: number) => PromiseLike<{
+  data: Row[] | null;
+  error: unknown;
+}>) {
+  const rows: Row[] = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await loadPage(offset, offset + pageSize - 1);
+    if (error) throw error;
+    if (!data) return rows;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
 
 export function isAttendanceMonth(month: string) {
   return /^(?:20\d{2}|2100)-(?:0[1-9]|1[0-2])$/.test(month);
 }
 
-function monthDates(month: string) {
-  const [year, number] = month.split("-").map(Number);
-  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return Array.from({ length }, (_, index) => month + "-" + String(index + 1).padStart(2, "0"));
-}
+type Client = Awaited<ReturnType<typeof createClient>>;
 
-type Counts = { iraqi: number | null; pakistani: number | null };
+export async function loadAttendanceGroups(supabase: Client, firstDate: string, lastDate: string) {
+  const [activeCompanies, categories, assignments, records] = await Promise.all([
+    readRows((from, to) => supabase.from("companies").select("id,name")
+      .eq("is_active", true).order("name").order("id").range(from, to)),
+    readRows((from, to) => supabase.from("gpp_attendance_categories").select("id,name")
+      .order("id").range(from, to)),
+    readRows((from, to) => supabase.from("gpp_company_attendance_categories").select("company_id,category_id")
+      .eq("is_enabled", true).order("company_id").order("category_id").range(from, to)),
+    readRows((from, to) => supabase.from("gpp_attendance_group_counts")
+      .select("attendance_date,meal,company_id,category_id,head_count")
+      .gte("attendance_date", firstDate).lte("attendance_date", lastDate)
+      .order("attendance_date").order("meal").order("company_id").order("category_id").range(from, to)),
+  ]);
 
-export async function loadAttendanceMonth(month: string) {
-  const dates = monthDates(month);
-  const supabase = await createClient();
-  const companies: { id: string; name: string }[] = [];
-  const records = new Map<string, Counts>();
-  const pageSize = 1000;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.from("companies").select("id,name")
-      .eq("is_active", true).order("name").order("id").range(offset, offset + pageSize - 1);
-    if (error) throw new Error("Unable to load companies.", { cause: error });
-    companies.push(...data);
-    if (data.length < pageSize) break;
+  const categoriesById = new Map<string, string>(categories.map(({ id, name }) => [id, name]));
+  const groupsByCompany = new Map<string, { id: string; name: string }[]>();
+  for (const { company_id, category_id } of assignments) {
+    const name = categoriesById.get(category_id);
+    if (!name) continue;
+    const groups = groupsByCompany.get(company_id) ?? [];
+    groups.push({ id: category_id, name });
+    groupsByCompany.set(company_id, groups);
   }
 
-  for (let offset = 0; companies.length > 0; offset += pageSize) {
-    const { data, error } = await supabase.from("meal_attendance")
-      .select("attendance_date,company_id,meal,nationality,person_count")
-      .gte("attendance_date", dates[0]).lte("attendance_date", dates[dates.length - 1])
-      .order("id").range(offset, offset + pageSize - 1);
-    if (error) throw new Error("Unable to load attendance.", { cause: error });
-    for (const row of data) {
-      if (row.nationality !== "iraqi" && row.nationality !== "pakistani") continue;
-      const key = `${row.company_id}|${row.attendance_date}|${row.meal}`;
-      const counts = records.get(key) ?? { iraqi: null, pakistani: null };
-      if (row.nationality === "iraqi") counts.iraqi = row.person_count;
-      else counts.pakistani = row.person_count;
-      records.set(key, counts);
-    }
-    if (data.length < pageSize) break;
+  const companies = activeCompanies.flatMap(({ id, name }: { id: string; name: string }) => {
+    const groups = groupsByCompany.get(id);
+    return groups?.length ? [{ id, name, groups: groups.sort((a, b) => a.name.localeCompare(b.name)) }] : [];
+  });
+
+  const counts = new Map<string, number>();
+  for (const { attendance_date, meal, company_id, category_id, head_count } of records) {
+    counts.set([attendance_date, meal, company_id, category_id].join("|"), head_count);
   }
 
   return {
-    dates, companies,
-    countsFor(company: string, date: string, meal: string): Counts {
-      return records.get(`${company}|${date}|${meal}`) ?? { iraqi: null, pakistani: null };
+    companies,
+    countFor(date: string, meal: string, company: string, group: string) {
+      return counts.get([date, meal, company, group].join("|")) ?? null;
     },
   };
 }
+
+export async function loadAttendanceMonth(supabase: Client, month: string) {
+  const [year, number] = month.split("-").map(Number);
+  const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
+  const dates = Array.from({ length }, (_, index) => month + "-" + String(index + 1).padStart(2, "0"));
+  const attendance = await loadAttendanceGroups(supabase, dates[0], dates[dates.length - 1]);
+  return { ...attendance, dates };
+}
+
+type AttendanceRow = {
+  id: string;
+  date: string;
+  meal: Meal;
+  status: typeof attendanceStatuses[number];
+  values: (number | null)[];
+};
+
+export function attendanceMonthView(
+  attendance: Awaited<ReturnType<typeof loadAttendanceMonth>>,
+  query: { company?: unknown; meal?: unknown; status?: unknown },
+) {
+  const company = attendance.companies.find(({ id }) => id === query.company)?.id;
+  const meal = meals.find((value) => value === query.meal);
+  const status = attendanceStatuses.find((value) => value === query.status);
+  const filters = { company, meal, status };
+  const companies = company ? attendance.companies.filter(({ id }) => id === company) : attendance.companies;
+  const columns = companies.flatMap(({ id, name, groups }) => groups.map((group) => ({
+    companyId: id, companyName: name, groupId: group.id, groupName: group.name,
+  })));
+
+  const totals = { recorded: 0, partial: 0, missing: 0 };
+  const rows = columns.length === 0 ? [] : attendance.dates.flatMap((date) => (meal ? [meal] : meals).flatMap<AttendanceRow>((meal) => {
+    const values = columns.map(({ companyId, groupId }) => attendance.countFor(date, meal, companyId, groupId));
+    const recorded = values.filter((value) => value !== null).length;
+    const rowStatus = recorded === values.length ? "recorded" : recorded > 0 ? "partial" : "missing";
+    totals[rowStatus]++;
+    return !status || rowStatus === status ? [{ id: date + "-" + meal, date, meal, status: rowStatus, values }] : [];
+  }));
+
+  return { companyOptions: attendance.companies.map(({ id, name }) => ({ id, name })), filters, companies, columns, rows, totals };
+}
+
+export type AttendanceMonthView = ReturnType<typeof attendanceMonthView>;

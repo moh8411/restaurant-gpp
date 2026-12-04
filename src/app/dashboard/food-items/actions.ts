@@ -208,6 +208,7 @@ export async function createFoodItem(
   );
 
   revalidatePath("/dashboard/food-items");
+  revalidatePath("/dashboard");
 
   return result(
     true,
@@ -278,6 +279,7 @@ export async function updateFoodItem(
   );
 
   revalidatePath("/dashboard/food-items");
+  revalidatePath("/dashboard");
 
   return result(true, "Food item updated successfully.");
 }

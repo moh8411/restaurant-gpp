@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isCalendarDate } from "@/lib/calendar-date";
 import { createClient } from "@/lib/supabase/server";
+import { meals } from "./attendance-rules";
 
 export type SaveMealRowState = {
   success: boolean;
@@ -10,15 +12,6 @@ export type SaveMealRowState = {
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const DATE_PATTERN =
-  /^\d{4}-\d{2}-\d{2}$/;
-
-const ALLOWED_MEALS = new Set([
-  "breakfast",
-  "lunch",
-  "dinner",
-]);
 
 async function requireSuperAdmin() {
   const supabase = await createClient();
@@ -78,8 +71,8 @@ export async function saveMonthlyMealRow(
   ).trim().toLowerCase();
 
   if (
-    !DATE_PATTERN.test(attendanceDate) ||
-    !ALLOWED_MEALS.has(meal)
+    !isCalendarDate(attendanceDate) ||
+    !meals.some((mealName) => mealName === meal)
   ) {
     return {
       success: false,
@@ -115,6 +108,7 @@ export async function saveMonthlyMealRow(
     }
 
     const stringValue = String(rawValue ?? "").trim();
+    if (!stringValue) continue;
 
     if (!/^\d+$/.test(stringValue)) {
       return {
@@ -168,6 +162,7 @@ export async function saveMonthlyMealRow(
     };
   }
 
+  revalidatePath("/dashboard");
   revalidatePath("/dashboard/monthly-attendance");
   revalidatePath("/dashboard/member");
 
