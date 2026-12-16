@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { InstallSupport } from "@/components/install-support";
 import "./globals.css";
+import "./experience.css";
 
 const body = localFont({
   src: "./fonts/dm-sans-variable.woff2",

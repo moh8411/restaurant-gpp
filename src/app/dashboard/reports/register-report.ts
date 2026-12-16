@@ -40,17 +40,23 @@ export function withRegisterAttendance(
   from: string,
   to: string,
 ): ReportsData {
-  const spending = new Map(report.daily.map(day => [day.date, day]));
+  const spending = new Map(report.daily.map((day) => [day.date, day]));
   const days = new Map<string, Day>();
   const companies = new Map<string, Company>();
-  const names = new Map(source.companies.map(company => [company.id, company.name]));
-  const categories = new Map(source.categories.map(group => [group.id, group.name.trim().toLowerCase()]));
+  const names = new Map(source.companies.map((company) => [company.id, company.name]));
+  const categories = new Map(source.categories.map((group) => [group.id, group.name.trim().toLowerCase()]));
   const summary = { ...report.summary, total_visits: 0, iraqi_visits: 0, pakistani_visits: 0 };
 
   for (let date = from; date <= to; date = shiftCalendarDay(date, 1)) {
     const amounts = spending.get(date);
     days.set(date, {
-      date, breakfast: 0, lunch: 0, dinner: 0, total: 0, entry_count: 0, recorded_meals: [],
+      date,
+      breakfast: 0,
+      lunch: 0,
+      dinner: 0,
+      total: 0,
+      entry_count: 0,
+      recorded_meals: [],
       spent_iqd: amounts?.spent_iqd ?? "0",
       spent_usd: amounts?.spent_usd ?? "0",
       spent_iqd_equivalent: amounts?.spent_iqd_equivalent ?? "0",
@@ -61,7 +67,7 @@ export function withRegisterAttendance(
   for (const record of source.records) {
     const day = days.get(record.attendance_date);
     if (!day || record.head_count === null) continue;
-    const meal = meals.find(name => name === record.meal);
+    const meal = meals.find((name) => name === record.meal);
     const count = Number(record.head_count);
     const category = categories.get(record.category_id);
     const name = names.get(record.company_id);
@@ -69,13 +75,19 @@ export function withRegisterAttendance(
       throw new Error("Invalid attendance record or missing company or category.");
     }
     const company = companies.get(record.company_id) ?? {
-      company_id: record.company_id, name, iraqi: 0, pakistani: 0, total: 0,
+      company_id: record.company_id,
+      name,
+      byMeal: { breakfast: null, lunch: null, dinner: null },
+      iraqi: 0,
+      pakistani: 0,
+      total: 0,
     };
     if (!day.recorded_meals.includes(meal)) day.recorded_meals.push(meal);
     day.entry_count++;
     day[meal] += count;
     day.total += count;
     company.total += count;
+    company.byMeal[meal] = (company.byMeal[meal] ?? 0) + count;
     summary.total_visits += count;
     if (category === "iraqi") {
       summary.iraqi_visits += count;
@@ -87,7 +99,9 @@ export function withRegisterAttendance(
     companies.set(record.company_id, company);
   }
   return {
-    ...report, summary, daily: [...days.values()],
+    ...report,
+    summary,
+    daily: [...days.values()],
     companies: [...companies.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)),
   };
 }

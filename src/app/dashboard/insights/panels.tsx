@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BadgeDollarSign, Building2, ChevronDown, ChartNoAxesCombined, ShoppingBasket } from "lucide-react";
+import { Building2, ChevronDown, ShoppingBasket } from "lucide-react";
 import { displayUnit } from "@/lib/format-numbers";
 import { mealLabels } from "../monthly-attendance/attendance-rules";
 import { type Daily, type Plan, toBuy } from "./model";
@@ -15,7 +15,11 @@ export const percent = (v: number | null) => (v === null ? "—" : (v > 0 ? "+" 
 export function AnimatedCount({ value }: { value: number }) {
   const [display, setDisplay] = useState(value);
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.documentElement.dataset.motion === "reduced"
+    )
+      return;
     const start = performance.now();
     let frame = 0;
     function tick(time: number) {
@@ -33,40 +37,21 @@ export function AnimatedCount({ value }: { value: number }) {
   );
 }
 
-export function DailyPanel({ data }: { data: Daily }) {
-  const [open, setOpen] = useState(false);
+export function DailyPanel({ data, open, toggle }: { data: Daily; open: boolean; toggle: () => void }) {
   return (
     <section className="work-panel daily-panel" aria-label="Meal insights">
-      <div className="insight-summary">
-        <div>
-          <span>
-            <ChartNoAxesCombined /> Tomorrow’s forecast
-          </span>
-          <strong>{data.forecast === null ? "—" : <AnimatedCount value={data.forecast} />}</strong>
-          <small>visits · 7-day window</small>
-        </div>
-        <div>
-          <span>
-            <Building2 /> Leading company
-          </span>
-          <strong>
-            <bdi>{data.leader?.name ?? "—"}</bdi>
-          </strong>
-          <small>{data.leader ? show(data.leader.visits) + " visits today" : "No recorded visits"}</small>
-        </div>
-        <div>
-          <span>
-            <BadgeDollarSign /> Est. IQD / visit
-          </span>
-          <strong>{show(data.perVisit)}</strong>
-          <small>{data.priced} of 3 meals priced</small>
-        </div>
+      <div className="daily-detail-head">
+        <span>
+          <Building2 size={17} />
+          Leading company <bdi>{data.leader?.name ?? "—"}</bdi>
+          {data.leader && " · " + show(data.leader.visits) + " visits"}
+        </span>
         <button
           className="work-button"
           type="button"
           aria-expanded={open}
           aria-controls="meal-details"
-          onClick={() => setOpen(!open)}
+          onClick={toggle}
         >
           Meal costs & trends <ChevronDown size={16} />
         </button>
@@ -131,6 +116,19 @@ export function DailyPanel({ data }: { data: Daily }) {
 export function StockPlan({ plan }: { plan: Plan | null }) {
   const [horizon, setHorizon] = useState(7);
   const [all, setAll] = useState(false);
+  useEffect(() => {
+    const showTarget = () => {
+      if (!location.hash.endsWith("#purchase-plan")) return;
+      const plan = document.querySelector<HTMLDetailsElement>("#purchase-plan");
+      if (plan) {
+        plan.open = true;
+        plan.scrollIntoView({ block: "start" });
+      }
+    };
+    showTarget();
+    window.addEventListener("hashchange", showTarget);
+    return () => window.removeEventListener("hashchange", showTarget);
+  }, []);
   if (!plan) return <p className="work-panel p-4">Usage unavailable. Purchase suggestions are paused.</p>;
   if (!plan.items.length) return null;
   const items = plan.items.map((item) => ({ ...item, buy: toBuy(item, horizon) }));

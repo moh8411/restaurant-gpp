@@ -1,3 +1,4 @@
+import { TableFocus } from "@/components/focus-table";
 import Link from "next/link";
 import type { Meal } from "../monthly-attendance/attendance-rules";
 import { CalendarDays } from "lucide-react";
@@ -34,6 +35,7 @@ export type ReportsData = {
   }[];
   companies: {
     company_id: string;
+    byMeal: Record<Meal, number | null>;
     name: string;
     iraqi: number;
     pakistani: number;
@@ -109,13 +111,23 @@ function ReportFilters({ from, to, today }: Pick<Props, "from" | "to" | "today">
       <form action="/dashboard/reports" method="get" className={styles.dateForm}>
         <div>
           <label htmlFor="report-from">From Date</label>
-          <input key={from} id="report-from" type="date" name="from" defaultValue={from} max={today} required />
+          <input
+            key={from}
+            id="report-from"
+            type="date"
+            name="from"
+            defaultValue={from}
+            max={today}
+            required
+          />
         </div>
         <div>
           <label htmlFor="report-to">To Date</label>
           <input key={to} id="report-to" type="date" name="to" defaultValue={to} max={today} required />
         </div>
-        <button type="submit" className="work-button work-primary">Generate Report</button>
+        <button type="submit" className="work-button work-primary">
+          Generate Report
+        </button>
         <p className={styles.note}>Select up to 366 calendar days.</p>
       </form>
     </section>
@@ -134,13 +146,18 @@ function AttendanceTrend({ daily }: { daily: ReportsData["daily"] }) {
 
   return (
     <section className={`work-panel ${styles.trend}`} aria-labelledby="attendance-trend">
-      <h3 id="attendance-trend" className={styles.subtitle}>Meal Attendance Trend</h3>
+      <h3 id="attendance-trend" className={styles.subtitle}>
+        Meal Attendance Trend
+      </h3>
       <p className={styles.note}>Last 14 days of the selected period</p>
       {recent.length ? (
         <>
           <ul className={styles.legend} role="list" aria-label="Meal legend">
             {meals.map(({ key, label }) => (
-              <li key={key}><span data-meal={key} aria-hidden="true" />{label}</li>
+              <li key={key}>
+                <span data-meal={key} aria-hidden="true" />
+                {label}
+              </li>
             ))}
           </ul>
           <ul className={styles.trendRows} role="list">
@@ -148,12 +165,12 @@ function AttendanceTrend({ daily }: { daily: ReportsData["daily"] }) {
               <li key={day.date}>
                 <time dateTime={day.date}>{dateFormat.format(new Date(`${day.date}T12:00:00Z`))}</time>
                 <div className={styles.track} aria-hidden="true">
-                  <div className={styles.bar} style={{ width: `${day.total / maximum * 100}%` }}>
+                  <div className={styles.bar} style={{ width: `${(day.total / maximum) * 100}%` }}>
                     {meals.map(({ key }) => (
                       <span
                         key={key}
                         data-meal={key}
-                        style={{ width: `${day.total ? day[key] / day.total * 100 : 0}%` }}
+                        style={{ width: `${day.total ? (day[key] / day.total) * 100 : 0}%` }}
                       />
                     ))}
                   </div>
@@ -163,8 +180,12 @@ function AttendanceTrend({ daily }: { daily: ReportsData["daily"] }) {
                 </span>
                 <span className="sr-only">
                   {day.entry_count > 0
-                    ? `${formatNumeric(day.total)} visits. ${meals.map(({ label, key }) =>
-                        `${label} ${day.recorded_meals.includes(key) ? day[key] : "not recorded"}`).join(", ")}.`
+                    ? `${formatNumeric(day.total)} visits. ${meals
+                        .map(
+                          ({ label, key }) =>
+                            `${label} ${day.recorded_meals.includes(key) ? day[key] : "not recorded"}`,
+                        )
+                        .join(", ")}.`
                     : "No attendance recorded."}
                 </span>
               </li>
@@ -172,7 +193,9 @@ function AttendanceTrend({ daily }: { daily: ReportsData["daily"] }) {
           </ul>
           <p className={styles.note}>A dash marks a day without an attendance record.</p>
         </>
-      ) : <p className={styles.note}>No daily attendance to chart for this period.</p>}
+      ) : (
+        <p className={styles.note}>No daily attendance to chart for this period.</p>
+      )}
     </section>
   );
 }
@@ -206,33 +229,55 @@ function ReportTable({
   const tableLayout = layout === "daily" ? styles.daily : layout === "purchases" ? styles.purchaseTable : "";
 
   return (
-    <div
-      className={`work-panel table-scroll ${styles.table} ${tableLayout}`}
-      tabIndex={layout === "daily" ? 0 : undefined}
-      role={layout === "daily" ? "region" : undefined}
-      aria-labelledby={layout === "daily" ? heading : undefined}
-    >
-      <table aria-labelledby={heading} role="table">
-        <thead role="rowgroup">
-          <tr role="row">
-            <th scope="col" role="columnheader">{firstColumn}</th>
-            {columns.map((column) => <th scope="col" role="columnheader" key={column}>{column}</th>)}
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {rows.map((row) => (
-            <tr key={row.key} role="row">
-              <th scope="row" role="rowheader"><bdi lang={row.lang} dir={row.lang ? "rtl" : "auto"}>{row.label}</bdi></th>
-              {row.values.map((value, index) => (
-                <td key={columns[index]} role="cell">
-                  {layout === "purchases" && <span aria-hidden="true" className={styles.cellLabel}>{columns[index]}</span>}
-                  {value}
-                </td>
+    <div data-focus-area="" className="report-focus">
+      <header>
+        <span>
+          {firstColumn} · {rows.length} {rows.length === 1 ? "row" : "rows"}
+        </span>
+        <TableFocus />
+      </header>
+      <div
+        className={`work-panel table-scroll ${styles.table} ${tableLayout}`}
+        tabIndex={layout === "daily" ? 0 : undefined}
+        role={layout === "daily" ? "region" : undefined}
+        aria-labelledby={layout === "daily" ? heading : undefined}
+      >
+        <table aria-labelledby={heading} role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                {firstColumn}
+              </th>
+              {columns.map((column) => (
+                <th scope="col" role="columnheader" key={column}>
+                  {column}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody role="rowgroup">
+            {rows.map((row) => (
+              <tr key={row.key} role="row">
+                <th scope="row" role="rowheader">
+                  <bdi lang={row.lang} dir={row.lang ? "rtl" : "auto"}>
+                    {row.label}
+                  </bdi>
+                </th>
+                {row.values.map((value, index) => (
+                  <td key={columns[index]} role="cell">
+                    {layout === "purchases" && (
+                      <span aria-hidden="true" className={styles.cellLabel}>
+                        {columns[index]}
+                      </span>
+                    )}
+                    {value}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -243,7 +288,18 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
 
   return (
     <div className={styles.page}>
-      <PageHeading title="Reports & Analytics" description="Attendance, purchasing, and ingredient usage." actions={<Link href={"/dashboard/reports/companies?month="+to.slice(0,7)} className="work-button work-primary">Company reports</Link>} />
+      <PageHeading
+        title="Reports & Analytics"
+        description="Attendance, purchasing, and ingredient usage."
+        actions={
+          <Link
+            href={"/dashboard/reports/companies?month=" + to.slice(0, 7)}
+            className="work-button work-primary"
+          >
+            Company reports
+          </Link>
+        }
+      />
       <ReportFilters from={from} to={to} today={today} />
 
       <nav aria-label="Page sections" className={styles.sections}>
@@ -255,17 +311,23 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
       </nav>
 
       <section id="report-attendance" className={styles.reportSection} aria-labelledby="attendance-overview">
-        <h2 id="attendance-overview" className={styles.title}>Attendance Overview</h2>
-        <SummaryStrip items={[
-          { label: "Total Meal Visits", value: formatNumeric(summary.total_visits) },
-          { label: "Iraqi Visits", value: formatNumeric(summary.iraqi_visits) },
-          { label: "Pakistani Visits", value: formatNumeric(summary.pakistani_visits) },
-        ]} />
+        <h2 id="attendance-overview" className={styles.title}>
+          Attendance Overview
+        </h2>
+        <SummaryStrip
+          items={[
+            { label: "Total Meal Visits", value: formatNumeric(summary.total_visits) },
+            { label: "Iraqi Visits", value: formatNumeric(summary.iraqi_visits) },
+            { label: "Pakistani Visits", value: formatNumeric(summary.pakistani_visits) },
+          ]}
+        />
 
         <div className={styles.attendanceDetail}>
           <AttendanceTrend daily={data.daily} />
           <section className={styles.detail} aria-labelledby="company-attendance">
-            <h3 id="company-attendance" className={styles.subtitle}>Attendance by Company</h3>
+            <h3 id="company-attendance" className={styles.subtitle}>
+              Attendance by Company
+            </h3>
             <ReportTable
               heading="company-attendance"
               firstColumn="Company"
@@ -274,7 +336,11 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
               rows={data.companies.map((company) => ({
                 key: company.company_id,
                 label: company.name,
-                values: [formatNumeric(company.iraqi), formatNumeric(company.pakistani), formatNumeric(company.total)],
+                values: [
+                  formatNumeric(company.iraqi),
+                  formatNumeric(company.pakistani),
+                  formatNumeric(company.total),
+                ],
               }))}
             />
           </section>
@@ -282,26 +348,43 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
       </section>
 
       <section id="report-purchases" className={styles.reportSection} aria-labelledby="purchase-spending">
-        <h2 id="purchase-spending" className={styles.title}>Purchase Spending</h2>
+        <h2 id="purchase-spending" className={styles.title}>
+          Purchase Spending
+        </h2>
         <div className={`work-panel ${styles.spending}`}>
           <dl className={styles.spendingTotal}>
             <dt>Total IQD Equivalent</dt>
-            <dd>{formatNumeric(summary.total_iqd_equivalent)} <span>IQD</span></dd>
+            <dd>
+              {formatNumeric(summary.total_iqd_equivalent)} <span>IQD</span>
+            </dd>
           </dl>
           <dl className={styles.spendingBreakdown}>
-            <div><dt>Purchase Bills</dt><dd>{formatNumeric(summary.bill_count)}</dd></div>
-            <div><dt>Purchases in IQD</dt><dd>{formatNumeric(summary.purchases_iqd)} IQD</dd></div>
-            <div><dt>Purchases in USD</dt><dd>${formatNumeric(summary.purchases_usd, 2)}</dd></div>
+            <div>
+              <dt>Purchase Bills</dt>
+              <dd>{formatNumeric(summary.bill_count)}</dd>
+            </div>
+            <div>
+              <dt>Purchases in IQD</dt>
+              <dd>{formatNumeric(summary.purchases_iqd)} IQD</dd>
+            </div>
+            <div>
+              <dt>Purchases in USD</dt>
+              <dd>${formatNumeric(summary.purchases_usd, 2)}</dd>
+            </div>
             <div>
               <dt>USD Converted to IQD</dt>
-              <dd>{summary.usd_converted_iqd == null ? "—" : formatNumeric(summary.usd_converted_iqd) + " IQD"}</dd>
+              <dd>
+                {summary.usd_converted_iqd == null ? "—" : formatNumeric(summary.usd_converted_iqd) + " IQD"}
+              </dd>
             </div>
           </dl>
         </div>
         <p className={styles.note}>Purchase spending uses the exchange rate recorded on each USD bill.</p>
 
         <section className={styles.detail} aria-labelledby="purchases-by-item">
-          <h3 id="purchases-by-item" className={styles.subtitle}>Food Purchases by Item</h3>
+          <h3 id="purchases-by-item" className={styles.subtitle}>
+            Food Purchases by Item
+          </h3>
           <ReportTable
             heading="purchases-by-item"
             firstColumn="Food Item"
@@ -325,57 +408,105 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
 
       <section id="report-consumption" className={styles.reportSection} aria-labelledby="food-consumption">
         <div className={styles.sectionHeading}>
-          <h2 id="food-consumption" className={styles.title}>Food Consumption</h2>
+          <h2 id="food-consumption" className={styles.title}>
+            Food Consumption
+          </h2>
           <p className={styles.note}>{formatNumeric(summary.consumption_count)} cooking records</p>
         </div>
         {data.consumption.length ? (
           <ul className={`work-panel ${styles.itemList}`} role="list">
             {data.consumption.map((item) => (
               <li key={item.food_item_id}>
-                <bdi lang="ar" dir="rtl">{item.name_ar}</bdi>
-                <strong>{formatNumeric(item.quantity)} {displayUnit(item.unit)}</strong>
+                <bdi lang="ar" dir="rtl">
+                  {item.name_ar}
+                </bdi>
+                <strong>
+                  {formatNumeric(item.quantity)} {displayUnit(item.unit)}
+                </strong>
               </li>
             ))}
           </ul>
-        ) : <p className={`work-panel ${styles.empty}`}>No food consumption records for this period.</p>}
+        ) : (
+          <p className={`work-panel ${styles.empty}`}>No food consumption records for this period.</p>
+        )}
       </section>
 
       <section id="report-inventory" className={styles.reportSection} aria-labelledby="inventory-overview">
         <div className={styles.sectionHeading}>
-          <h2 id="inventory-overview" className={styles.title}>Current Inventory Overview</h2>
-          <p className={styles.note}>Live stock balances across all transactions, independent of the selected dates.</p>
+          <h2 id="inventory-overview" className={styles.title}>
+            Current Inventory Overview
+          </h2>
+          <p className={styles.note}>
+            Live stock balances across all transactions, independent of the selected dates.
+          </p>
         </div>
-        <SummaryStrip items={[
-          { label: "Active Items", value: activeInventory.length },
-          { label: "Low Stock", value: activeInventory.filter((item) => item.is_low_stock && Number(item.remaining) > 0).length },
-          { label: "Out of Stock", value: activeInventory.filter((item) => Number(item.remaining) <= 0).length },
-        ]} />
+        <SummaryStrip
+          items={[
+            { label: "Active Items", value: activeInventory.length },
+            {
+              label: "Low Stock",
+              value: activeInventory.filter((item) => item.is_low_stock && Number(item.remaining) > 0).length,
+            },
+            {
+              label: "Out of Stock",
+              value: activeInventory.filter((item) => Number(item.remaining) <= 0).length,
+            },
+          ]}
+        />
         {inventory.length ? (
           <ul className={`work-panel ${styles.itemList}`} role="list">
             {inventory.map((item) => {
-              const status = !item.is_active ? "Inactive" : Number(item.remaining) <= 0 ? "Out of Stock" : item.is_low_stock ? "Low Stock" : "In Stock";
+              const status = !item.is_active
+                ? "Inactive"
+                : Number(item.remaining) <= 0
+                  ? "Out of Stock"
+                  : item.is_low_stock
+                    ? "Low Stock"
+                    : "In Stock";
               return (
                 <li key={item.id}>
-                  <bdi lang="ar" dir="rtl">{item.name_ar}</bdi>
+                  <bdi lang="ar" dir="rtl">
+                    {item.name_ar}
+                  </bdi>
                   <span className={styles.stockValue}>
-                    <strong>{formatNumeric(item.remaining)} {displayUnit(item.unit)}</strong>
+                    <strong>
+                      {formatNumeric(item.remaining)} {displayUnit(item.unit)}
+                    </strong>
                     <span data-stock-status={status}>{status}</span>
                   </span>
                 </li>
               );
             })}
           </ul>
-        ) : <p className={`work-panel ${styles.empty}`}>No inventory items found.</p>}
+        ) : (
+          <p className={`work-panel ${styles.empty}`}>No inventory items found.</p>
+        )}
       </section>
 
       <section id="report-daily" className={styles.reportSection}>
-        <h2 className={styles.title} id="daily-report">Daily Report</h2>
-        <p className={styles.note}>A dash marks a meal or day with no saved count. Spending follows the date of each purchase bill.</p>
-        {data.daily.length > 0 && <p className={`${styles.note} ${styles.scrollHint}`}>Scroll the ledger horizontally for all columns.</p>}
+        <h2 className={styles.title} id="daily-report">
+          Daily Report
+        </h2>
+        <p className={styles.note}>
+          A dash marks a meal or day with no saved count. Spending follows the date of each purchase bill.
+        </p>
+        {data.daily.length > 0 && (
+          <p className={`${styles.note} ${styles.scrollHint}`}>
+            Scroll the ledger horizontally for all columns.
+          </p>
+        )}
         <ReportTable
           heading="daily-report"
           firstColumn="Date"
-          columns={["Breakfast", "Lunch", "Dinner", "Total Visits", "IQD Spent", "USD Spent", "IQD Equivalent"]}
+          columns={[
+            "Breakfast",
+            "Lunch",
+            "Dinner",
+            "Total Visits",
+            "IQD Spent",
+            "USD Spent",
+            "IQD Equivalent",
+          ]}
           layout="daily"
           empty="No daily records for this period."
           rows={data.daily.map((day) => ({

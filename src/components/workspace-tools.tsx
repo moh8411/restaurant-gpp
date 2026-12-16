@@ -1,30 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { Bell, ChevronRight, Moon, Sun, PanelLeft, X } from "lucide-react";
+import { Bell, ChevronRight, Moon, Sun, PanelLeft, Settings2, X } from "lucide-react";
 import { fetchAlerts } from "@/app/dashboard/insights/actions";
 import type { Alert } from "@/app/dashboard/insights/alerts";
 
-function preference(key: string, value?: string) {
-  const root = document.documentElement;
-  try {
-    if (value) localStorage.setItem("gpp-" + key, value);
-    else value = localStorage.getItem("gpp-" + key) ?? undefined;
-  } catch {
-    /* The active view still works when storage is disabled. */
-  }
-  if (value) root.dataset[key] = value;
-}
+import { useAppearance } from "./appearance";
 
 export function WorkspaceTools({ admin, desktop = false }: { admin: boolean; desktop?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
   const [error, setError] = useState(false);
-  useEffect(() => {
-    preference("theme");
-    preference("rail");
-  }, []);
+  const { dark, collapsed, update } = useAppearance();
   async function open() {
     dialog.current?.showModal();
     setAlerts(null);
@@ -42,9 +30,7 @@ export function WorkspaceTools({ admin, desktop = false }: { admin: boolean; des
           type="button"
           aria-label="Toggle sidebar"
           title="Toggle sidebar"
-          onClick={() =>
-            preference("rail", document.documentElement.dataset.rail === "small" ? "full" : "small")
-          }
+          onClick={() => update({ rail: collapsed ? "full" : "small" })}
         >
           <PanelLeft />
         </button>
@@ -53,12 +39,18 @@ export function WorkspaceTools({ admin, desktop = false }: { admin: boolean; des
         type="button"
         aria-label="Switch light or dark theme"
         title="Switch theme"
-        onClick={() =>
-          preference("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark")
-        }
+        onClick={() => update({ theme: dark ? "light" : "dark" })}
       >
         <Moon className="moon" />
         <Sun className="sun" />
+      </button>
+      <button
+        type="button"
+        title="Appearance"
+        aria-label="Appearance"
+        onClick={() => document.querySelector<HTMLDialogElement>("#workspace-appearance")?.showModal()}
+      >
+        <Settings2 />
       </button>
       {admin && (
         <>

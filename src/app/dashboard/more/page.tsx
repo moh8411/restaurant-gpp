@@ -41,6 +41,12 @@ const groups = [
     title: "Stock & Purchasing",
     modules: [
       {
+        label: "Purchases",
+        description: "Enter a bill or review purchases.",
+        href: "/dashboard/purchases",
+        icon: ClipboardCheck,
+      },
+      {
         label: "Daily Consumption",
         description: "Record ingredients used for each meal.",
         href: "/dashboard/consumption",

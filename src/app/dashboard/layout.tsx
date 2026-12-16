@@ -48,6 +48,7 @@ async function ProtectedDashboard({
 
   return (
     <DashboardShell
+      account={data.claims.sub}
       username={profile.username}
       role={
         profile.role === "super_admin"

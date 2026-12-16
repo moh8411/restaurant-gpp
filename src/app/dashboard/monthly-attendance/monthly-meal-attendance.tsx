@@ -1,5 +1,6 @@
 "use client";
 
+import { TableFocus } from "@/components/focus-table";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Download, Save, Copy, Undo2 } from "lucide-react";
@@ -396,7 +397,12 @@ export default function MonthlyMealAttendance({
       )}
 
       {selectedRow ? (
-        <section id={registerId} className={`work-panel ${styles.register}`} aria-label="Attendance register">
+        <section
+          data-focus-area=""
+          id={registerId}
+          className={`work-panel ${styles.register}`}
+          aria-label="Attendance register"
+        >
           <div className={styles.registerHeader}>
             <div>
               <p id="attendance-count-help">A dash means no count was saved. Enter 0 for zero attendance.</p>
@@ -465,6 +471,7 @@ export default function MonthlyMealAttendance({
           </div>
 
           <div className={styles.gridTools}>
+            <TableFocus />
             <button
               type="button"
               className="work-button"
@@ -512,6 +519,21 @@ export default function MonthlyMealAttendance({
 
           <div
             ref={scroller}
+            data-count-grid=""
+            onFocus={(event) => {
+              const index = event.target.dataset.grid;
+              if (index === undefined) return;
+              const title = event.currentTarget.querySelectorAll("thead tr:last-child th")[Number(index)];
+              title?.setAttribute("data-current-group", "true");
+              event.currentTarget
+                .querySelectorAll('input[data-grid="' + index + '"]')
+                .forEach((input) => input.closest("td")?.setAttribute("data-current-group", "true"));
+            }}
+            onBlur={(event) =>
+              event.currentTarget
+                .querySelectorAll("[data-current-group]")
+                .forEach((el) => el.removeAttribute("data-current-group"))
+            }
             className={styles.tableScroll}
             tabIndex={0}
             role="region"
