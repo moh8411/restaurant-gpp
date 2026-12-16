@@ -1,4 +1,6 @@
 
+import { loadStore } from "./insights/load";
+import { dailyInsights } from "./insights/model";
 import { todayInBaghdad, shiftCalendarDay } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -61,7 +63,7 @@ async function DashboardContent() {
     todayResult,
     weekResult,
     inventoryResult,
-    attendance,
+    attendance, store,
   ] = await Promise.all([
     // Today's attendance, purchases,
     // consumption, and company totals.
@@ -79,10 +81,11 @@ async function DashboardContent() {
     // Live inventory balances and warnings.
     supabase.rpc("get_gpp_inventory"),
 
-    loadDashboardAttendance(supabase, weekStart, today).catch((error: unknown) => {
+    loadDashboardAttendance(supabase, shiftCalendarDay(today,-7), today).catch((error: unknown) => {
       console.error("Dashboard attendance load failed:", error);
       return null;
     }),
+    loadStore(supabase,shiftCalendarDay(today,-7),today),
   ]);
 
   // ========================================
@@ -181,6 +184,7 @@ async function DashboardContent() {
 
   return (
     <DashboardOverview
+      insights={dailyInsights(today,attendance.source,attendance.groups,store)}
       today={today}
       todayReport={todayReport}
       weeklyReport={weeklyReport}

@@ -243,7 +243,7 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
 
   return (
     <div className={styles.page}>
-      <PageHeading title="Reports & Analytics" description="Attendance, purchasing, and ingredient usage." />
+      <PageHeading title="Reports & Analytics" description="Attendance, purchasing, and ingredient usage." actions={<Link href={"/dashboard/reports/companies?month="+to.slice(0,7)} className="work-button work-primary">Company reports</Link>} />
       <ReportFilters from={from} to={to} today={today} />
 
       <nav aria-label="Page sections" className={styles.sections}>

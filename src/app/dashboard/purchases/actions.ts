@@ -247,7 +247,7 @@ const { data: billId, error } =
     ];
 
     return initialError(
-      safeErrors.includes(error.message)
+      safeErrors.includes(error.message) || /^Month \d{4}-\d{2} is closed/.test(error.message)
         ? error.message
         : "Unable to save purchase bill. Check the entries and try again."
     );
@@ -260,8 +260,12 @@ const { data: billId, error } =
   }
 
   revalidatePath("/dashboard/purchases");
+  revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/corrections");
-revalidatePath("/dashboard");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/monthly-attendance");
+  revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/reports/companies");
   return {
     success: true,
     message: "Purchase bill saved successfully.",

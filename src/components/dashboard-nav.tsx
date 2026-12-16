@@ -18,6 +18,7 @@ const purchases = { path: "/purchases", label: "Purchases", short: "Bills", icon
 const usage = { path: "/consumption", label: "Consumption", short: "Usage", icon: ChefHat };
 const food = { path: "/food-items", label: "Food items", icon: Apple };
 const reports = { path: "/reports", label: "Reports", icon: ChartNoAxesCombined };
+const breakdown = { path: "/reports/companies", label: "Company reports", icon: ChartNoAxesCombined };
 const companies = { path: "/companies", label: "Companies", icon: Building2 };
 const users = { path: "/users", label: "Users", icon: UsersRound };
 const audit = { path: "/corrections", label: "Corrections & audit", icon: ScanLine };
@@ -29,7 +30,7 @@ const memberTabs = [memberHome, purchases, inventory, usage];
 const adminSections = [
   { title: "Service", items: [home, monthly, operations] },
   { title: "Kitchen", items: [inventory, purchases, usage, food] },
-  { title: "Administration", items: [reports, companies, users, audit] },
+  { title: "Administration", items: [reports, breakdown, companies, users, audit] },
 ];
 const memberSections = [
   { title: "Service", items: [memberHome] },
@@ -45,7 +46,7 @@ function links(items: NavItem[], path: string, mobile = false) {
     const { label, short, icon: Icon } = item;
     const extra = item === more && !adminTabs.some(tab => active(path, tab));
     return (
-      <Link key={item.path} href={"/dashboard" + item.path} aria-label={label}
+      <Link key={item.path} href={"/dashboard" + item.path} title={label} aria-label={label}
         aria-current={active(path, item) ? "page" : extra ? "location" : undefined}>
         <Icon size={mobile ? 21 : 19} strokeWidth={1.85} aria-hidden="true" />
         <span>{mobile ? short ?? label : label}</span>

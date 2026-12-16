@@ -65,6 +65,12 @@ const groups = [
         icon: ChartNoAxesCombined,
       },
       {
+        label: "Company reports",
+        description: "Monthly meals, groups and allocated food costs.",
+        href: "/dashboard/reports/companies",
+        icon: ChartNoAxesCombined,
+      },
+      {
         label: "Companies",
         description: "Manage the companies the restaurant serves.",
         href: "/dashboard/companies",

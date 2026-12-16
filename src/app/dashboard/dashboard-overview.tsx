@@ -1,3 +1,5 @@
+import { DailyPanel } from "./insights/panels";
+import type { Daily } from "./insights/model";
 import { monthlyAttendanceHref } from "./monthly-attendance/attendance-rules";
 import type { mealAttention } from "./monthly-attendance/month-data";
 import Link from "next/link";
@@ -18,6 +20,7 @@ export type DashboardStockItem = {
 };
 
 type Props = {
+  insights: Daily;
   today: string;
   todayReport: ReportsData;
   weeklyReport: ReportsData;
@@ -31,7 +34,7 @@ const fullDate = new Intl.DateTimeFormat("en-US", {
 });
 const meals = ["breakfast", "lunch", "dinner"] as const;
 
-export default function DashboardOverview({ today, todayReport, weeklyReport, inventory, activeCompanies, mealAttention }: Props) {
+export default function DashboardOverview({ insights, today, todayReport, weeklyReport, inventory, activeCompanies, mealAttention }: Props) {
   const { summary, daily, companies, consumption } = todayReport;
   const row = daily.find(day => day.date === today);
   const saved = !!row?.entry_count;
@@ -98,6 +101,7 @@ export default function DashboardOverview({ today, todayReport, weeklyReport, in
             !mealAttention.unfinished.length && <p className="all-counted"><CircleCheck size={15} />All groups recorded</p>}
         </section>
 
+        <DailyPanel data={insights} />
         <AttendanceChart daily={weeklyReport.daily} />
 
         <section className="work-panel stock-card">

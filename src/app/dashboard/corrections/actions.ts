@@ -79,6 +79,8 @@ function refreshAffectedPages() {
   revalidatePath("/dashboard/purchases");
   revalidatePath("/dashboard/consumption");
   revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/reports/companies");
+  revalidatePath("/dashboard/monthly-attendance");
   revalidatePath("/dashboard");
 }
 
@@ -115,6 +117,7 @@ export async function voidPurchaseBill(
       message: error.message,
     });
 
+    if (/^Month \d{4}-\d{2} is closed/.test(error.message)) return failure(error.message);
     if (
       error.message.includes(
         "Cannot void purchase: insufficient stock remains"
@@ -128,6 +131,7 @@ export async function voidPurchaseBill(
       );
     }
 
+    if (/^Month \d{4}-\d{2} is closed/.test(error.message)) return failure(error.message);
     if (
       error.message.includes("already voided")
     ) {
@@ -194,6 +198,7 @@ export async function voidConsumptionRecord(
       }
     );
 
+    if (/^Month \d{4}-\d{2} is closed/.test(error.message)) return failure(error.message);
     if (
       error.message.includes("already voided")
     ) {

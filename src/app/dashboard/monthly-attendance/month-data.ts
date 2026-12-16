@@ -1,11 +1,12 @@
 import "server-only";
+import { shiftCalendarDay } from "@/lib/calendar-date";
 
 import type { createClient } from "@/lib/supabase/server";
 import { attendanceStatuses, meals, type Meal } from "./attendance-rules";
 
 const pageSize = 500;
 
-async function readRows<Row>(loadPage: (from: number, to: number) => PromiseLike<{
+export async function readRows<Row>(loadPage: (from: number, to: number) => PromiseLike<{
   data: Row[] | null;
   error: unknown;
 }>) {
@@ -120,7 +121,7 @@ export async function loadAttendanceMonth(supabase: Client, month: string) {
   const [year, number] = month.split("-").map(Number);
   const length = new Date(Date.UTC(year, number, 0)).getUTCDate();
   const dates = Array.from({ length }, (_, index) => month + "-" + String(index + 1).padStart(2, "0"));
-  const attendance = await loadAttendanceGroups(supabase, dates[0], dates[dates.length - 1]);
+  const attendance = await loadAttendanceGroups(supabase, shiftCalendarDay(dates[0], -1), dates[dates.length - 1]);
   return { ...attendance, dates };
 }
 

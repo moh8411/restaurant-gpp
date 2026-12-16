@@ -156,7 +156,7 @@ async function ConsumptionContent() {
   // 6. Load usernames for the history.
   const creatorIds = [
     ...new Set(
-      records.map((record) => record.created_by)
+      records.map((record) => record.created_by).filter(Boolean)
     ),
   ];
 

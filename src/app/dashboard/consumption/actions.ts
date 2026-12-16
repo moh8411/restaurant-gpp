@@ -198,7 +198,7 @@ const { data: recordId, error } =
     ];
 
     return fail(
-      allowedMessages.includes(error.message)
+      allowedMessages.includes(error.message) || /^Month \d{4}-\d{2} is closed/.test(error.message)
         ? error.message
         : "Unable to save consumption. Please check the entries."
     );
@@ -214,7 +214,10 @@ const { data: recordId, error } =
   revalidatePath("/dashboard/consumption");
   revalidatePath("/dashboard/inventory");
   revalidatePath("/dashboard/corrections");
-revalidatePath("/dashboard");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/monthly-attendance");
+  revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/reports/companies");
   return {
     success: true,
     message: "Food consumption saved successfully.",

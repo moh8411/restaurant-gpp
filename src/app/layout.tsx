@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { InstallSupport } from "@/components/install-support";
 import "./globals.css";
 
 const body = localFont({
@@ -31,7 +32,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className={`${body.variable} ${headings.variable}`}>
-      <body>{children}</body>
+      <body><InstallSupport />{children}</body>
     </html>
   );
 }

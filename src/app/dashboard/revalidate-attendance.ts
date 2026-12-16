@@ -8,6 +8,7 @@ export function revalidateAttendance() {
   revalidatePath("/dashboard/member");
   revalidatePath("/dashboard/operations");
   revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/reports/companies");
 }
 
 export function revalidateCompanies() {

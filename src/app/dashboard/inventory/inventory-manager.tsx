@@ -4,6 +4,8 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDownUp, Minus, Plus, Search } from "lucide-react";
 import { ActionFeedback } from "@/components/action-feedback";
+import { StockPlan } from "../insights/panels";
+import type { Plan } from "../insights/model";
 import { PageHeading } from "@/components/page-heading";
 import { displayUnit } from "@/lib/format-numbers";
 import { createInventoryAdjustment, type AdjustmentState } from "./actions";
@@ -56,7 +58,8 @@ function stockStatus(item: InventoryItem): StockStatus {
   return item.is_low_stock ? "low" : "available";
 }
 
-export default function InventoryManager({ items, adjustments, isAdmin, initialFilter, initialItemId }: {
+export default function InventoryManager({ plan, items, adjustments, isAdmin, initialFilter, initialItemId }: {
+  plan: Plan | null;
   items: InventoryItem[];
   adjustments: InventoryAdjustment[];
   isAdmin: boolean;
@@ -136,6 +139,8 @@ export default function InventoryManager({ items, adjustments, isAdmin, initialF
         selected: !showMovements && !linkedItemId && filter === status,
         onClick: () => { setShowMovements(false); setFilter(status); },
       }))} />
+
+      {isAdmin && <StockPlan plan={plan} />}
 
       <section className={`work-panel ${styles.panel}`} aria-labelledby="stock-view-title">
         <header className={styles.panelHeader}>

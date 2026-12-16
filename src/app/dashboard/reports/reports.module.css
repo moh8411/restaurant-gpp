@@ -393,9 +393,9 @@
   color: var(--muted);
 }
 
-.stockValue > span[data-stock-status="Out of Stock"] { color: #8a351c; }
-.stockValue > span[data-stock-status="Low Stock"] { color: #804319; }
-.stockValue > span[data-stock-status="In Stock"] { color: #24533e; }
+.stockValue > span[data-stock-status="Out of Stock"] { color:light-dark(#8a351c,#ffc18c); }
+.stockValue > span[data-stock-status="Low Stock"] { color:light-dark(#804319,#ffc18c); }
+.stockValue > span[data-stock-status="In Stock"] { color:light-dark(#24533e,#8cdbc3); }
 
 @media (width < 42rem) {
   .presets > a {
@@ -486,12 +486,12 @@
 .trendRows { gap:.72rem; }
 .track,.bar { border-radius:.4rem; overflow:hidden; height:.85rem; }
 .legend span { border-radius:50%; }
-.sections { border-radius:.95rem; background:#e7edf2; padding:.35rem; gap:.2rem; border:none; }
+.sections { border-radius:.95rem; background: light-dark(#e7edf2,#203547); padding:.35rem; gap:.2rem; border:none; }
 .sections a { border-radius:.7rem; padding-inline:.9rem; color:var(--forest); text-decoration:none; font-weight:630; }
-.sections a:hover,.sections a:focus-visible { background:#fff; }
+.sections a:hover,.sections a:focus-visible { background:var(--surface); }
 .spending { overflow:clip; }
 .spendingTotal { background:linear-gradient(120deg,#10253b,#15585e); border-radius:0; }
-.table tbody tr:hover { background:#f3faf8; }
+.table tbody tr:hover { background: light-dark(#f3faf8,#203547); }
 @media(prefers-reduced-motion:no-preference) {
  .bar { animation:trace .7s var(--ease) backwards; transform-origin:left; }
  .reportSection:target .title { animation:locate .55s ease-out; }

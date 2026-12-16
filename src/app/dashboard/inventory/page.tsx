@@ -1,4 +1,7 @@
 
+import { planStock } from "../insights/model";
+import { loadUsage } from "../insights/load";
+import { todayInBaghdad, shiftCalendarDay } from "@/lib/calendar-date";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
@@ -154,6 +157,8 @@ async function InventoryContent({ searchParams }: InventoryPageProps) {
   }
 
   // 5. Show the inventory dashboard.
+  const today = todayInBaghdad();
+  const usage = isAdmin ? await loadUsage(supabase,shiftCalendarDay(today,-7),today).catch(()=>null) : null;
   const { status, item } = await searchParams;
   const initialFilter = status === "attention" ? "attention" : "all";
   const initialItemId = typeof item === "string" && item ? item : undefined;
@@ -161,6 +166,7 @@ async function InventoryContent({ searchParams }: InventoryPageProps) {
   return (
     <InventoryManager
       key={`${initialFilter}:${initialItemId ?? ""}`}
+      plan={usage ? planStock(items,usage,today) : null}
       items={items}
       adjustments={adjustments}
       isAdmin={isAdmin}

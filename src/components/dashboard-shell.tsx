@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Brand } from "./brand";
+import { WorkspaceTools } from "./workspace-tools";
 import { DashboardSidebarNav, DashboardTabs, QuickFind } from "./dashboard-nav";
 
 function Account({ username, isAdmin }: { username: string; isAdmin: boolean }) {
@@ -31,7 +32,8 @@ export function DashboardShell({ children, username, role }: {
     <div className="workspace">
       <a className="skip-link" href="#workspace-content">Skip to content</a>
       <aside className="workspace-sidebar">
-        <Link href={home} className="brand"><Brand /></Link>
+        <Link href={home} aria-label="GPP Restaurant" className="brand"><Brand /></Link>
+        <WorkspaceTools desktop admin={isAdmin} />
         <Suspense><QuickFind isAdmin={isAdmin} /></Suspense>
         <div className="workspace-rail">
           <Suspense><DashboardSidebarNav isAdmin={isAdmin} /></Suspense>
@@ -40,7 +42,8 @@ export function DashboardShell({ children, username, role }: {
       </aside>
       <div className="workspace-body">
         <header className="workspace-header">
-          <Link href={home} className="brand"><Brand /></Link>
+          <Link href={home} aria-label="GPP Restaurant" className="brand"><Brand /></Link>
+          <WorkspaceTools admin={isAdmin} />
           <Suspense><QuickFind isAdmin={isAdmin} compact /></Suspense>
           <Account username={username} isAdmin={isAdmin} />
         </header>

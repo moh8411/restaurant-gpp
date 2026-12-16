@@ -12,6 +12,7 @@ export async function loadDashboardAttendance(
   const attendance = await loadAttendanceGroups(supabase, weekStart, today);
   return {
     source: attendance.source,
+    groups: attendance.companies,
     progress: mealAttention(attendanceChecks(attendance, today)),
   };
 }

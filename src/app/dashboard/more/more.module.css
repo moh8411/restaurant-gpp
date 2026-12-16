@@ -65,9 +65,9 @@
 .group ul { overflow:clip; }
 .group h2 { font-size:1.13rem; }
 .link { padding:1rem; gap:.9rem; }
-.link svg:first-child { background:#e3f3ed; color:var(--accent); border-radius:.85rem; width:2.65rem; height:2.65rem; padding:.65rem; }
-.group:nth-child(2) .link svg:first-child { color:#8b551e; background:#fff1d9; }
-.group:last-child .link svg:first-child { color:#345987; background:#e9f1fb; }
+.link svg:first-child { background: light-dark(#e3f3ed,#203547); color:var(--accent); border-radius:.85rem; width:2.65rem; height:2.65rem; padding:.65rem; }
+.group:nth-child(2) .link svg:first-child { color:light-dark(#8b551e,#ffc18c); background: light-dark(#fff1d9,#453131); }
+.group:last-child .link svg:first-child { color:light-dark(#345987,#accff6); background: light-dark(#e9f1fb,#203547); }
 .link svg:last-child { color:var(--muted); transition:translate .2s ease; }
 @media(prefers-reduced-motion:no-preference) {
  .link:hover svg:last-child { translate:3px; }
