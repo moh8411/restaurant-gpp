@@ -1,10 +1,10 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { AlertTriangle, ArrowUpRight, ChefHat, Moon, Sun, Sunrise } from "lucide-react";
-import { PageHeading, SummaryStrip } from "@/components/page-heading";
-import { displayUnit, formatDecimal as formatNumber } from "@/lib/format-numbers";
 import { monthlyAttendanceHref } from "./monthly-attendance/attendance-rules";
-import type { loadMealAttention } from "./meal-attention";
+import type { mealAttention } from "./monthly-attendance/month-data";
+import Link from "next/link";
+import { CalendarDays, ChartNoAxesCombined, Plus, Utensils, ClipboardPenLine, PackageOpen, Package, Building2, ReceiptText, ChefHat, CircleCheck } from "lucide-react";
+import { PageHeading } from "@/components/page-heading";
+import { displayUnit, formatDecimal as fmt } from "@/lib/format-numbers";
+import { AttendanceChart } from "./attendance-chart";
 import type { ReportsData } from "./reports/reports-dashboard";
 
 export type DashboardStockItem = {
@@ -23,224 +23,159 @@ type Props = {
   weeklyReport: ReportsData;
   inventory: DashboardStockItem[];
   activeCompanies: number;
-  mealAttention: Awaited<ReturnType<typeof loadMealAttention>> | null;
+  mealAttention: ReturnType<typeof mealAttention> | null;
 };
-
-const stockAlertsHref = "/dashboard/inventory?status=attention";
 
 const fullDate = new Intl.DateTimeFormat("en-US", {
   weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "Asia/Baghdad",
 });
-const shortDate = new Intl.DateTimeFormat("en-US", {
-  day: "2-digit", month: "short", timeZone: "UTC",
-});
-
-function LedgerSection({ title, actions, children }: {
-  title: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="work-panel overview-section">
-      <header className="overview-section-head">
-        <h2>{title}</h2>
-        {actions}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function SectionLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link className="ledger-link" href={href}>
-      {children}<ArrowUpRight size={15} aria-hidden="true" />
-    </Link>
-  );
-}
-
-function AttendanceChart({ daily }: { daily: ReportsData["daily"] }) {
-  const maximum = Math.max(1, ...daily.map((day) => day.total));
-  const totalVisits = daily.reduce((sum, day) => sum + day.total, 0);
-  const series = [
-    { key: "breakfast", label: "Breakfast" },
-    { key: "lunch", label: "Lunch" },
-    { key: "dinner", label: "Dinner" },
-  ] as const;
-
-  return (
-    <LedgerSection title="Seven-Day Attendance" actions={<SectionLink href="/dashboard/reports">Open Detailed Reports</SectionLink>}>
-      {daily.length === 0 ? <p className="ledger-note">No attendance records for this period.</p> : (
-        <div className="overview-chart">
-          <p><strong>{formatNumber(totalVisits)}</strong> meal visits</p>
-          <ul aria-label="Chart legend" className="overview-chart-legend">
-            {series.map(({ key, label }) => <li key={key}><span data-meal={key} />{label}</li>)}
-          </ul>
-          <ol className="overview-chart-rows">
-            {daily.map((day) => (
-              <li key={day.date}>
-                <time dateTime={day.date}>{shortDate.format(new Date(day.date + "T12:00:00Z"))}</time>
-                <div className="overview-chart-track" aria-hidden="true">
-                  {series.map(({ key }) => (
-                    <span key={key} data-meal={key} style={{ width: (day[key] / maximum) * 100 + "%" }} />
-                  ))}
-                </div>
-                <span className="sr-only">
-                  {day.entry_count > 0 ? series.map(({ key, label }) => label + " " + formatNumber(day[key])).join(", ") : "No saved attendance"}
-                </span>
-                <strong>{day.entry_count > 0 ? formatNumber(day.total) : "—"}</strong>
-              </li>
-            ))}
-          </ol>
-          <p className="text-xs text-slate-600">A dash means no counts were saved for that date.</p>
-        </div>
-      )}
-    </LedgerSection>
-  );
-}
+const meals = ["breakfast", "lunch", "dinner"] as const;
 
 export default function DashboardOverview({ today, todayReport, weeklyReport, inventory, activeCompanies, mealAttention }: Props) {
-  const todaySummary = todayReport.summary;
-  const weeklySummary = weeklyReport.summary;
-  const todayRow = todayReport.daily.find((row) => row.date === today);
-  const attendanceSaved = (todayRow?.entry_count ?? 0) > 0;
-  const meals = [
-    { label: "Breakfast", value: todayRow?.breakfast ?? 0, icon: Sunrise },
-    { label: "Lunch", value: todayRow?.lunch ?? 0, icon: Sun },
-    { label: "Dinner", value: todayRow?.dinner ?? 0, icon: Moon },
-  ];
-  const activeItems = inventory.filter((item) => item.is_active);
-  const outOfStock = activeItems.filter((item) => Number(item.remaining) <= 0);
-  const lowStock = activeItems.filter((item) => Number(item.remaining) > 0 && item.is_low_stock);
-  const stockAlerts = [...outOfStock, ...lowStock];
-  const companyAttendance = [...todayReport.companies].sort((a, b) => b.total - a.total).slice(0, 6);
-  const consumption = todayReport.consumption.slice(0, 6);
-  const todaysReportLink = `/dashboard/reports?from=${today}&to=${today}`;
-  const todaysAttendanceLink = monthlyAttendanceHref(today);
-  const serviceMetrics = [
-    { label: "Today's Meal Visits", value: formatNumber(todaySummary.total_visits), href: todaysAttendanceLink },
-    { label: "Today's Purchases", value: formatNumber(todaySummary.total_iqd_equivalent) + " IQD", href: "/dashboard/purchases" },
-    { label: "Active Companies", value: formatNumber(activeCompanies), href: "/dashboard/companies" },
-    { label: "Inventory Alerts", value: formatNumber(stockAlerts.length), href: stockAlertsHref },
-  ];
+  const { summary, daily, companies, consumption } = todayReport;
+  const row = daily.find(day => day.date === today);
+  const saved = !!row?.entry_count;
+  const week = weeklyReport.summary;
+  const active = inventory.filter(item => item.is_active);
+  const out = active.filter(item => Number(item.remaining) <= 0);
+  const low = active.filter(item => item.is_low_stock && Number(item.remaining) > 0);
+  const alerts = [...out, ...low];
+  const report = "/dashboard/reports?from=" + today + "&to=" + today;
+  const leaders = [...companies].sort((a, b) => b.total - a.total).slice(0, 6);
+  const entry = monthlyAttendanceHref(today);
 
   return (
-    <div className="operations-page overview">
-      <PageHeading title="Dashboard Overview"
-        description={<time dateTime={today}>{fullDate.format(new Date(today + "T12:00:00Z"))}</time>}
-        actions={<>
-          <Link className="work-button work-primary" href="/dashboard/consumption"><ChefHat size={17} aria-hidden="true" /> Record Food Consumption</Link>
-          <Link className="work-button" href={todaysReportLink}>View Today’s Report</Link>
-        </>}
-      />
+    <div className="overview">
+      <PageHeading title="Dashboard" description={
+        <time dateTime={today}><CalendarDays size={16} aria-hidden="true" />{fullDate.format(new Date(today + "T12:00:00Z"))}</time>
+      } actions={<>
+        <Link className="work-button" href={report}><ChartNoAxesCombined size={18} />Today’s report</Link>
+        <Link className="work-button work-primary" href="/dashboard/consumption"><Plus size={19} />Record consumption</Link>
+      </>} />
 
-      <div className="overview-columns overview-priorities">
-        <LedgerSection title="Unfinished Meals" actions={<SectionLink href={todaysAttendanceLink}>Monthly Attendance</SectionLink>}>
-          {mealAttention === null ? <p className="ledger-note">Unable to check meal attendance.</p>
-            : mealAttention.expectedGroups === 0 ? <p className="ledger-note">No active attendance groups are configured.</p>
-            : mealAttention.unfinished.length === 0 ? <p className="ledger-note">All expected counts are recorded for today.</p>
-            : (
-              <ul className="overview-alert-rows">
-                {mealAttention.unfinished.map(({ meal, recordedGroups }) => (
-                  <li key={meal}>
-                    <Link href={monthlyAttendanceHref(today, meal)}>
-                      <span><strong>{meal[0].toUpperCase() + meal.slice(1)}</strong><small data-alert={recordedGroups ? "warning" : "urgent"}>{recordedGroups ? "Partial" : "Missing"}</small></span>
-                      <span className="overview-alert-value">{formatNumber(recordedGroups)} of {formatNumber(mealAttention.expectedGroups)} groups recorded</span>
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-        </LedgerSection>
+      <div className="overview-layout">
+        <Link className="meal-total" href={entry} aria-label={saved ? undefined : "Enter today’s meal attendance"}>
+          <div className="meal-total-text">
+            <h2><Utensils size={18} aria-hidden="true" />Meal visits today</h2>
+            <strong>{saved ? fmt(summary.total_visits) : "—"}</strong>
+            {!saved ? <p>No attendance saved yet</p> :
+              <dl>
+                <div><dt>Iraqi</dt><dd>{fmt(summary.iraqi_visits)}</dd></div>
+                <div><dt>Pakistani</dt><dd>{fmt(summary.pakistani_visits)}</dd></div>
+              </dl>}
+          </div>
+        </Link>
 
-        <LedgerSection title="Stock Alerts" actions={<SectionLink href={stockAlertsHref}>View Stock Alerts</SectionLink>}>
-          {stockAlerts.length === 0 ? <p className="ledger-note">
-            {inventory.length ? "No active items are low or out of stock." : "No food items registered yet."}
-          </p> : (
-            <>
-              <p className="ledger-note overview-alert-line"><AlertTriangle size={17} aria-hidden="true" />
-                {outOfStock.length} out of stock, {lowStock.length} low stock
-              </p>
-              <ul className="overview-alert-rows">
-                {stockAlerts.slice(0, 6).map((item) => {
-                  const out = Number(item.remaining) <= 0;
-                  const unit = displayUnit(item.stock_unit);
-                  return (
-                    <li key={item.food_item_id}>
-                      <Link href={`/dashboard/inventory?item=${encodeURIComponent(item.food_item_id)}`}>
-                        <span><bdi lang="ar">{item.name_ar}</bdi><small data-alert={out ? "urgent" : "warning"}>{out ? "Out of stock" : "Low stock"}</small></span>
-                        <span className="overview-alert-value"><strong>{formatNumber(item.remaining)} {unit}</strong><small>Threshold {formatNumber(item.low_stock_threshold)} {unit}</small></span>
-                        <ArrowUpRight size={16} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              {stockAlerts.length > 6 && <p className="ledger-note">{stockAlerts.length - 6} more items need attention.</p>}
-            </>
-          )}
-        </LedgerSection>
-      </div>
-
-      <SummaryStrip items={serviceMetrics.map(({ label, value, href }) => ({
-        label, value: <Link className="overview-metric" href={href} aria-label={label + ": " + value}>
-          {value}<ArrowUpRight size={17} aria-hidden="true" />
-        </Link>,
-      }))} />
-
-      <div className="overview-columns">
-        <LedgerSection title="Today's Meal Attendance"
-          actions={<SectionLink href={todaysAttendanceLink}>Enter Attendance</SectionLink>}>
-          {!attendanceSaved && <p className="ledger-notice">Today’s meal counts are pending. Displayed zeros are unconfirmed.</p>}
-          <dl className="overview-rows">
-            {meals.map(({ label, value, icon: Icon }) => (
-              <div key={label}><dt><Icon size={17} aria-hidden="true" />{label}</dt><dd>{formatNumber(value)}</dd></div>
-            ))}
-            <div className="overview-subtotal"><dt>Iraqi Visits</dt><dd>{formatNumber(todaySummary.iraqi_visits)}</dd></div>
-            <div className="overview-subtotal"><dt>Pakistani Visits</dt><dd>{formatNumber(todaySummary.pakistani_visits)}</dd></div>
-          </dl>
-          <p className="ledger-note">Each meal visit is counted separately.</p>
-        </LedgerSection>
+        <section className="work-panel by-meal">
+          <header className="feature-head">
+            <h2>Today’s meals</h2>
+            <Link className="ledger-link" href={entry}><ClipboardPenLine size={16} />Enter counts</Link>
+          </header>
+          <ul>
+            {meals.map(meal => {
+              const progress = mealAttention?.unfinished.find(item => item.meal === meal);
+              const missing = progress?.recordedGroups === 0;
+              return (
+                <li key={meal}>
+                  <Link href={monthlyAttendanceHref(today, meal)}>
+                    <span>{meal}
+                      {progress && (
+                        <small className="meal-progress" data-empty={missing}>
+                          {missing ? "Missing" : "Partial"} · {progress.recordedGroups}/{mealAttention?.expectedGroups}
+                        </small>)}
+                    </span>
+                    <div className="meal-track" aria-hidden="true">
+                      <i data-ink={meal} style={{width: (row && row.total ? row[meal] / row.total * 100 : 0) + "%"}} />
+                    </div>
+                    <strong>{row?.recorded_meals.includes(meal) ? fmt(row[meal]) : "—"}</strong>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {!mealAttention ? <p className="ledger-note">Attendance status unavailable.</p> :
+            !mealAttention.expectedGroups ? <p className="ledger-note">No active attendance groups.</p> :
+            !mealAttention.unfinished.length && <p className="all-counted"><CircleCheck size={15} />All groups recorded</p>}
+        </section>
 
         <AttendanceChart daily={weeklyReport.daily} />
-        <LedgerSection title="Today's Purchase Spending" actions={<SectionLink href="/dashboard/purchases">New Purchase</SectionLink>}>
-          <dl className="overview-rows">
-            <div><dt>IQD Bills</dt><dd>{formatNumber(todaySummary.purchases_iqd)} IQD</dd></div>
-            <div><dt>USD Bills</dt><dd>${formatNumber(todaySummary.purchases_usd, 2)}</dd></div>
-            <div><dt>Number of Bills</dt><dd>{formatNumber(todaySummary.bill_count)}</dd></div>
-            <div className="overview-subtotal"><dt>Total IQD Equivalent</dt><dd>{formatNumber(todaySummary.total_iqd_equivalent)} IQD</dd></div>
+
+        <section className="work-panel stock-card">
+          <header className="feature-head">
+            <h2>Stock alerts <span className="alert-count" data-clear={!alerts.length}>{alerts.length}</span></h2>
+            <Link className="ledger-link" href="/dashboard/inventory?status=attention">View inventory</Link>
+          </header>
+          {!alerts.length ? <p className="empty-note"><CircleCheck size={20} />{active.length ? "All active items are above their thresholds." : "No active food items."}</p> : <>
+            <ul className="alert-list">
+              {alerts.slice(0,6).map(item => {
+                const empty = Number(item.remaining) <= 0;
+                const Icon = empty ? PackageOpen : Package;
+                const unit = displayUnit(item.stock_unit);
+                return <li key={item.food_item_id} data-empty={empty}>
+                  <span className="alert-icon"><Icon size={19} aria-hidden="true" /></span>
+                  <div><Link className="item-link" href={"/dashboard/inventory?item=" + encodeURIComponent(item.food_item_id)}><bdi lang="ar">{item.name_ar}</bdi></Link><small>Threshold {fmt(item.low_stock_threshold)} {unit}</small></div>
+                  <div className="stock-left"><strong>{fmt(item.remaining)} {unit}</strong><small>{empty ? "Out of stock" : "Low stock"}</small></div>
+                </li>;
+              })}
+            </ul>
+            {alerts.length > 6 && <Link className="ledger-link" href="/dashboard/inventory?status=attention">View all {alerts.length} alerts</Link>}
+          </>}
+        </section>
+
+        <section className="work-panel company-card">
+          <header className="feature-head">
+            <h2>Company attendance</h2>
+            <Link className="ledger-link" href="/dashboard/companies"><Building2 size={16} />{fmt(activeCompanies)} active</Link>
+          </header>
+          {leaders.length ? <div className="table-scroll">
+            <table className="company-table">
+              <thead><tr><th>Company</th><th>Iraqi</th><th>Pakistani</th><th>Total</th></tr></thead>
+              <tbody>{leaders.map(company => (
+                <tr key={company.company_id}>
+                  <th scope="row"><bdi>{company.name}</bdi></th>
+                  <td>{fmt(company.iraqi)}</td><td>{fmt(company.pakistani)}</td><td>{fmt(company.total)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div> : <p className="empty-note">No company attendance saved today.</p>}
+        </section>
+
+        <section className="work-panel spending-card">
+          <header className="feature-head">
+            <h2>Purchases today</h2>
+            <Link className="ledger-link" href="/dashboard/purchases"><Plus size={16} />New bill</Link>
+          </header>
+          <strong className="spend-amount">{fmt(summary.total_iqd_equivalent)} <small>IQD</small></strong>
+          <dl className="day-detail">
+            <div><dt>Purchase bills</dt><dd>{fmt(summary.bill_count)}</dd></div>
+            <div><dt>IQD bills</dt><dd>{fmt(summary.purchases_iqd)} IQD</dd></div>
+            <div><dt>USD bills</dt><dd>${fmt(summary.purchases_usd, 2)}</dd></div>
           </dl>
-          <p className="ledger-note">Uses the exchange rate saved on each USD bill.</p>
-        </LedgerSection>
+          <p className="ledger-note">Converted at the rate on each bill.</p>
+        </section>
 
-        <LedgerSection title="Today's Company Attendance" actions={<SectionLink href={todaysAttendanceLink}>Open Attendance</SectionLink>}>
-          {companyAttendance.length === 0 ? <p className="ledger-note">No company attendance recorded today.</p> : (
-            <ul className="overview-rows">{companyAttendance.map((company) => (
-              <li key={company.company_id}>
-                <div><bdi>{company.name}</bdi><small>Iraqi {formatNumber(company.iraqi)}, Pakistani {formatNumber(company.pakistani)}</small></div>
-                <strong>{formatNumber(company.total)}</strong>
-              </li>
-            ))}</ul>
-          )}
-        </LedgerSection>
-        <LedgerSection title="Today's Food Consumption" actions={<SectionLink href="/dashboard/consumption">Open Consumption</SectionLink>}>
-          {consumption.length === 0 ? <p className="ledger-note">No food consumption recorded today.</p> : (
-            <ul className="overview-rows">{consumption.map((item) => (
-              <li key={item.food_item_id}><bdi lang="ar">{item.name_ar}</bdi><strong>{formatNumber(item.quantity)} {displayUnit(item.unit)}</strong></li>
-            ))}</ul>
-          )}
-          <p className="ledger-note">{formatNumber(todaySummary.consumption_count)} records</p>
-        </LedgerSection>
+        <section className="work-panel usage-card">
+          <header className="feature-head">
+            <h2><ChefHat size={20} />Consumption today</h2>
+            <Link className="ledger-link" href="/dashboard/consumption">{fmt(summary.consumption_count)} records</Link>
+          </header>
+          {!consumption.length ? <p className="empty-note">No consumption saved today.</p> :
+            <dl className="day-detail">{consumption.slice(0,6).map(item => <div key={item.food_item_id}>
+              <dt><bdi lang="ar">{item.name_ar}</bdi></dt><dd>{fmt(item.quantity)} {displayUnit(item.unit)}</dd>
+            </div>)}</dl>}
+        </section>
+        <section className="work-panel weekly-totals">
+          <header className="feature-head">
+            <h2><ReceiptText size={19} />Last 7 days</h2>
+            <Link className="ledger-link" href="/dashboard/reports">Reports</Link>
+          </header>
+          <dl className="day-detail">
+            <div><dt>Meal visits</dt><dd>{fmt(week.total_visits)}</dd></div>
+            <div><dt>Purchase bills</dt><dd>{fmt(week.bill_count)}</dd></div>
+            <div><dt>Spending</dt><dd>{fmt(week.total_iqd_equivalent)} IQD</dd></div>
+          </dl>
+        </section>
       </div>
-
-      <LedgerSection title="Last Seven Days at a Glance" actions={<SectionLink href="/dashboard/reports">Detailed Reports</SectionLink>}>
-        <SummaryStrip items={[
-          { label: "Meal Visits", value: formatNumber(weeklySummary.total_visits) },
-          { label: "Purchase Bills", value: formatNumber(weeklySummary.bill_count) },
-          { label: "Purchase Spending", value: formatNumber(weeklySummary.total_iqd_equivalent) + " IQD" },
-        ]} />
-      </LedgerSection>
     </div>
   );
 }

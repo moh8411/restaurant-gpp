@@ -1,7 +1,7 @@
 
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateCompanies } from "../revalidate-attendance";
 import { createClient } from "@/lib/supabase/server";
 
 export type ExtraActionState = {
@@ -36,13 +36,6 @@ async function adminClient() {
   }
 
   return supabase;
-}
-
-function refresh() {
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/companies");
-  revalidatePath("/dashboard/monthly-attendance");
-  revalidatePath("/dashboard/member");
 }
 
 export async function addCompanyGroup(
@@ -91,7 +84,7 @@ export async function addCompanyGroup(
     };
   }
 
-  refresh();
+  revalidateCompanies();
 
   return {
     success: true,
@@ -153,7 +146,7 @@ export async function changeCompanyGroup(
     };
   }
 
-  refresh();
+  revalidateCompanies();
 
   return {
     success: true,
@@ -206,7 +199,7 @@ export async function deleteUnusedCompany(
     };
   }
 
-  refresh();
+  revalidateCompanies();
 
   return {
     success: true,

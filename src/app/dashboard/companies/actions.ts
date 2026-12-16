@@ -1,7 +1,7 @@
 
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateCompanies } from "../revalidate-attendance";
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -126,7 +126,7 @@ export async function createCompany(
     { name }
   );
 
-  revalidatePath("/dashboard/companies");
+  revalidateCompanies();
 
   return response(
     true,
@@ -216,7 +216,7 @@ export async function updateCompany(
     }
   );
 
-  revalidatePath("/dashboard/companies");
+  revalidateCompanies();
 
   return response(
     true,
@@ -281,8 +281,8 @@ export async function setCompanyStatus(
     }
   );
 
-  revalidatePath("/dashboard/companies");
-revalidatePath("/dashboard");
+  revalidateCompanies();
+
   return response(
     true,
     isActive

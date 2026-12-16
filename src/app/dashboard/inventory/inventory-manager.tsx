@@ -181,7 +181,7 @@ export default function InventoryManager({ items, adjustments, isAdmin, initialF
                 <Search size={17} aria-hidden="true" />
                 <span className="sr-only">Search inventory</span>
                 <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search items" dir="auto" />
+                  placeholder="Search" dir="auto" />
               </label>
               <label className={styles.sort}>
                 <ArrowDownUp size={16} aria-hidden="true" />

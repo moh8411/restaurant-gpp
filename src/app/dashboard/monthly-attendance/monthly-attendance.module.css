@@ -88,7 +88,7 @@
   grid-column: 1 / -1;
   position: sticky;
   z-index: 1;
-  inset-block-end: calc(3.75rem + env(safe-area-inset-bottom));
+  inset-block-end: calc(4rem + env(safe-area-inset-bottom));
   padding: .65rem 1rem;
   border-block-start: 1px solid var(--line);
   background: var(--surface);
@@ -105,7 +105,7 @@
 
 @media (width >= 48rem) {
   .filters { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-  .rowPicker, .countLabel { display: none; }
+  .countLabel { display: none; }
   .tableScroll { overflow-x: auto; }
   .table {
     display: table;
@@ -132,6 +132,69 @@
   .count { min-inline-size: 6rem; }
   .countField { display: block; }
   .countField input { max-inline-size: 8rem; }
-  .actions { position: static; min-inline-size: 8rem; }
+  .actions { position: static; min-inline-size: 9rem; }
   .actions button { justify-self: start; white-space: nowrap; }
+}
+
+.filters { padding:var(--panel-inset); }
+.registerHeader { align-items:center; padding:1rem var(--panel-inset); }
+.rowStepper { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:.35rem; }
+.rowStepper button { padding-inline:.55rem; }
+.rowStepper select { font-size:.875rem; }
+.meal span { display:inline-block; }
+.statusBadge { display:inline-flex; align-items:center; gap:.35rem; border-radius:2rem; padding:.28rem .6rem; }
+.statusBadge::before { content:""; width:.38rem; height:.38rem; background:currentColor; border-radius:50%; }
+.statusBadge[data-status=draft] { color:#1d5385; background:#e5f2ff; }
+.countField input[data-edited=true] { color:var(--accent); font-weight:700; }
+.actions button:disabled { background:var(--paper); border-color:var(--line); color:var(--muted); opacity:1; }
+.actions :global(.action-feedback) { font-size:.8rem; padding:.45rem; }
+@media(width >= 48rem) {
+ .registerHeader { grid-template-columns:1fr minmax(21rem,25rem); }
+ .table thead { position:sticky; top:0; z-index:3; }
+ .table thead th { background:var(--forest); border-color:#ffffff29; text-align:center; }
+ .table thead tr:nth-child(2) th { background:#24455e; font-size:.8rem; }
+ .table .meal,.table thead tr:first-child th:first-child { position:sticky; inset-inline-start:0; z-index:1; min-width:6.6rem; }
+ .table .meal { background:white; box-shadow:3px 0 5px #0d223009; }
+ .count { min-width:7rem; }
+ .countField input { min-block-size:2.45rem; text-align:center; }
+ .row:hover :is(.count,.meal),.row:focus-within :is(.count,.meal) { background:#f1f8f6; }
+ .tableScroll { max-height: min(70dvh, 48rem); overflow:auto; scroll-padding:6.5rem 9.4rem 1rem 6.6rem; border-radius:0 0 1rem 1rem; }
+ .dayGroup + .dayGroup .dayHeader th { border-block-start:1px solid #c3dcd6; }
+ .dayHeader th { background:#e2f2ed; }
+}
+@media(width<48rem) {
+ .filters { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.65rem; }
+ .filterField:first-of-type,.filterActions { grid-column:1/-1; }
+ .filterActions button { flex:1; }
+ .monthNav { flex:1 0 100%; }
+ .actions { border-radius:0 0 1rem 1rem; }
+ .rowStepper { grid-template-columns:minmax(0,1fr) auto auto; }
+ .rowStepper select { grid-column:1/-1; grid-row:2; }
+ .rowPicker { position:relative; }
+ .rowPicker label { position:absolute; top:.75rem; }
+ .rowStepper button:first-child { grid-column:2; }
+}
+@media(prefers-reduced-motion:no-preference) {
+ .statusBadge[data-status=draft],.row[data-targeted] .meal span { animation:mark .3s ease-out; }
+ .row[data-selected] .countLabel { animation:mark .32s ease-out; }
+}
+@keyframes mark { from { opacity:.3; translate:0 4px; } }
+
+@media(width >= 55rem) {
+ .table .actions,.table thead tr:first-child th:last-child { position:sticky; right:0; bottom:auto; z-index:1; box-shadow:-3px 0 8px #10253b0a; }
+ .table .actions { width:9.4rem; max-width:9.4rem; }
+}
+@media(width < 48rem) {
+ .table .actions { bottom:calc(4.1rem + env(safe-area-inset-bottom)); }
+}
+
+.columnNav { display:flex; align-items:center; gap:.65rem; margin-top:.5rem; font-size:.85rem; font-weight:650; }
+.columnNav button { padding:.4rem; min-height:2.3rem; min-width:2.3rem; }
+@media (width < 48rem) { .columnNav { display:none; } }
+@media (width >= 48rem) {
+ .table .row .count { min-width:6rem; padding-inline:.38rem; }
+ .table thead tr:nth-child(2) th { min-width:6rem; padding-inline:.35rem; }
+ .table .row .count input { padding-inline:.25rem; }
+ .table .actions { overflow-wrap:anywhere; }
+ .table .row .actions button { padding-inline:.7rem; }
 }

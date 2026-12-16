@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Meal } from "../monthly-attendance/attendance-rules";
 import { CalendarDays } from "lucide-react";
 
 import { PageHeading, SummaryStrip } from "@/components/page-heading";
@@ -26,6 +27,7 @@ export type ReportsData = {
     dinner: number;
     total: number;
     entry_count: number;
+    recorded_meals: Meal[];
     spent_iqd: string;
     spent_usd: string;
     spent_iqd_equivalent: string;
@@ -161,7 +163,8 @@ function AttendanceTrend({ daily }: { daily: ReportsData["daily"] }) {
                 </span>
                 <span className="sr-only">
                   {day.entry_count > 0
-                    ? `${formatNumeric(day.total)} visits. Breakfast ${day.breakfast}, lunch ${day.lunch}, dinner ${day.dinner}.`
+                    ? `${formatNumeric(day.total)} visits. ${meals.map(({ label, key }) =>
+                        `${label} ${day.recorded_meals.includes(key) ? day[key] : "not recorded"}`).join(", ")}.`
                     : "No attendance recorded."}
                 </span>
               </li>
@@ -367,7 +370,7 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
 
       <section id="report-daily" className={styles.reportSection}>
         <h2 className={styles.title} id="daily-report">Daily Report</h2>
-        <p className={styles.note}>A dash marks a day without an attendance record. Spending follows the date of each purchase bill.</p>
+        <p className={styles.note}>A dash marks a meal or day with no saved count. Spending follows the date of each purchase bill.</p>
         {data.daily.length > 0 && <p className={`${styles.note} ${styles.scrollHint}`}>Scroll the ledger horizontally for all columns.</p>}
         <ReportTable
           heading="daily-report"
@@ -379,9 +382,9 @@ export default function ReportsDashboard({ data, from, to, today, inventory }: P
             key: day.date,
             label: day.date,
             values: [
-              day.entry_count ? day.breakfast : "—",
-              day.entry_count ? day.lunch : "—",
-              day.entry_count ? day.dinner : "—",
+              day.recorded_meals.includes("breakfast") ? formatNumeric(day.breakfast) : "—",
+              day.recorded_meals.includes("lunch") ? formatNumeric(day.lunch) : "—",
+              day.recorded_meals.includes("dinner") ? formatNumeric(day.dinner) : "—",
               day.entry_count ? formatNumeric(day.total) : "—",
               formatNumeric(day.spent_iqd),
               formatNumeric(day.spent_usd, 2),

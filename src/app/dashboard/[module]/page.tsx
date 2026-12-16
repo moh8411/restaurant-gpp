@@ -52,7 +52,7 @@ async function ModuleContent({ params }: PageProps) {
   return (
     <div className="operations-page">
       <PageHeading title={currentModule.title} description={currentModule.description} />
-      <section className="work-panel work-empty">
+      <section className="work-panel work-empty module-empty">
         <h2 className="font-bold">Coming Soon</h2>
         <p>This module is being developed for Restaurant GPP.</p>
         <Link href="/dashboard" className="work-button work-primary">Back to Dashboard</Link>

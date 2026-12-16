@@ -1,6 +1,7 @@
 
 "use client";
 
+import { PageHeading, SummaryStrip } from "@/components/page-heading";
 import { useActionState, useState } from "react";
 
 import {
@@ -166,15 +167,14 @@ function NewCompany() {
 function GroupChip({
   companyId,
   group,
+  action,
+  pending,
 }: {
   companyId: string;
   group: Group;
+  action: (data: FormData) => void;
+  pending: boolean;
 }) {
-  const [state, action, pending] = useActionState(
-    changeCompanyGroup,
-    extraState
-  );
-
   return (
     <div className="min-w-0">
       <form action={action}>
@@ -198,6 +198,7 @@ function GroupChip({
 
         <button
           type="submit"
+          aria-label={`${group.enabled ? "Remove" : "Restore"} ${group.name}`}
           disabled={pending}
           className={
             "inline-flex min-h-10 items-center gap-2 " +
@@ -217,8 +218,6 @@ function GroupChip({
           {group.name}
         </button>
       </form>
-
-      <Feedback state={state} />
     </div>
   );
 }
@@ -232,6 +231,12 @@ function GroupSettings({
 }) {
   const [state, action, pending] = useActionState(
     addCompanyGroup,
+    extraState
+  );
+
+  // The button moves between lists after a save. Keep feedback outside both lists.
+  const [groupState, groupAction, changing] = useActionState(
+    changeCompanyGroup,
     extraState
   );
 
@@ -251,7 +256,7 @@ function GroupSettings({
 
       <p className="mt-1 text-xs text-slate-500">
         Manage these groups only for {company.name}.
-        Removing a group hides it; past counts stay saved.
+        Removing a group hides it and keeps past counts saved.
       </p>
 
       <p className="mt-4 text-sm font-semibold text-slate-700">
@@ -264,6 +269,8 @@ function GroupSettings({
             key={group.id}
             companyId={company.id}
             group={group}
+            action={groupAction}
+            pending={pending || changing}
           />
         ))}
 
@@ -286,11 +293,15 @@ function GroupSettings({
                 key={group.id}
                 companyId={company.id}
                 group={group}
+                action={groupAction}
+                pending={pending || changing}
               />
             ))}
           </div>
         </>
       )}
+
+      {!changing && <Feedback state={groupState} />}
 
       <form action={action} className="mt-4 space-y-2">
         <input
@@ -331,7 +342,7 @@ function GroupSettings({
 
           <button
             className={primaryButton}
-            disabled={pending}
+            disabled={pending || changing}
             type="submit"
           >
             <Plus size={17} />
@@ -370,13 +381,13 @@ function CompanyCard({
   ).length;
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <article className="work-panel company-row">
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Building2
-              size={20}
-              className="shrink-0 text-emerald-700"
+              size={36}
+              className="company-icon"
             />
 
             <h3 className="break-words text-lg font-bold text-slate-900">
@@ -650,58 +661,18 @@ export default function CompanyManager({
   );
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 pb-10">
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-800 p-5 text-white sm:p-7">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-emerald-200">
-            Restaurant GPP
-          </p>
-
-          <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
-            Companies
-          </h1>
-
-          <p className="mt-2 text-sm text-emerald-100">
-            Manage companies and their attendance groups
-            in one place.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowAdd(!showAdd)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-emerald-900"
-        >
-          <Plus size={18} />
-          {showAdd ? "Close" : "Add Company"}
-        </button>
-      </header>
-
+    <div className="operations-page company-directory">
+      <PageHeading title="Companies" description="Manage companies and their attendance groups."
+        actions={<button type="button" aria-expanded={showAdd} onClick={() => setShowAdd(!showAdd)}
+          className="work-button work-primary">
+          {showAdd ? <X size={18} /> : <Plus size={18} />}{showAdd ? "Close" : "Add company"}
+        </button>} />
       {showAdd && <NewCompany />}
-
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        {[
-          { label: "All", value: companies.length },
-          { label: "Active", value: activeCount },
-          {
-            label: "Inactive",
-            value: companies.length - activeCount,
-          },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-xl border border-slate-200 bg-white p-3 sm:p-5"
-          >
-            <p className="text-xs text-slate-500 sm:text-sm">
-              {item.label}
-            </p>
-
-            <p className="mt-1 text-2xl font-extrabold tabular-nums text-slate-900">
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
+      <SummaryStrip items={[
+        { label: "All companies", value: companies.length },
+        { label: "Active", value: activeCount },
+        { label: "Inactive", value: companies.length - activeCount },
+      ]} />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <label className="flex min-w-0 flex-1 items-center gap-2">
@@ -723,7 +694,7 @@ export default function CompanyManager({
         </label>
 
         <div
-          className="flex gap-2"
+          className="flex flex-wrap gap-2"
           role="group"
           aria-label="Company status filter"
         >
@@ -748,7 +719,7 @@ export default function CompanyManager({
         </div>
       </div>
 
-      <div className="space-y-3">
+      <div className="company-list">
         {visible.map((company) => (
           <CompanyCard
             key={company.id}
@@ -772,6 +743,6 @@ export default function CompanyManager({
         Removed attendance groups and inactive companies
         keep their existing history.
       </p>
-    </main>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Sunrise, Sun, Moon, Clock3 } from "lucide-react";
 
 import { Suspense } from "react";
 import Link from "next/link";
@@ -43,7 +44,7 @@ type MealOption = {
 const mealOptions: MealOption[] = [
   {
     value: "breakfast-today",
-    label: "Today Breakfast",
+    label: "Breakfast",
   },
   {
     value: "lunch",
@@ -55,7 +56,7 @@ const mealOptions: MealOption[] = [
   },
   {
     value: "breakfast-tomorrow",
-    label: "Tomorrow Breakfast",
+    label: "Tomorrow’s breakfast",
   },
 ];
 
@@ -367,171 +368,43 @@ async function MemberContent({
   // Page design
   // -------------------------------------------
 
+  const icons = [Sunrise, Sun, Moon, Sunrise];
   return (
-    <main className="mx-auto w-full max-w-5xl min-w-0 space-y-3 pb-6">
-
-      <MemberDashboardRefresh
-        nextWindowAt={getNextWindowAt(
-          now,
-          baghdad.minute
-        )}
-      />
-
-      {/* Meal header and totals */}
-      <header className="rounded-xl bg-emerald-950 p-3 text-white sm:p-4">
-
-        <h1 className="text-lg font-bold sm:text-xl">
-          {selectedOption.label}
-        </h1>
-
-        <p className="mt-1 text-xs text-emerald-100">
-          {formatDate(selectedDate)}
-        </p>
-
-        {/* Iraqi and Pakistani summary */}
-        <div className="mt-3 grid grid-cols-2 gap-2">
-
-          <div className="rounded-lg bg-white px-3 py-2 text-slate-900">
-            <p className="text-xs font-medium text-slate-500">
-              Iraqi
-            </p>
-
-            <p className="mt-1 text-2xl font-extrabold tabular-nums">
-              {displayCount(iraqiTotal)}
-            </p>
+    <div className="member-desk">
+      <MemberDashboardRefresh nextWindowAt={getNextWindowAt(now, baghdad.minute)} />
+      <section className="work-panel" aria-labelledby="member-title">
+        <header className="member-current-head" key={"header-" + choice}>
+          <div className="member-numbers" aria-live="polite">
+            <time dateTime={selectedDate}>{formatDate(selectedDate)}</time>
+            <h1 id="member-title">{selectedOption.label}</h1>
+            <dl>
+              <div><dt>Iraqi</dt><dd>{displayCount(iraqiTotal)}</dd></div>
+              <div><dt>Pakistani</dt><dd>{displayCount(pakistaniTotal)}</dd></div>
+            </dl>
           </div>
-
-          <div className="rounded-lg bg-white px-3 py-2 text-slate-900">
-            <p className="text-xs font-medium text-slate-500">
-              Pakistani
-            </p>
-
-            <p className="mt-1 text-2xl font-extrabold tabular-nums">
-              {displayCount(pakistaniTotal)}
-            </p>
-          </div>
-
-        </div>
-      </header>
-
-      {/* ----------------------------------- */}
-      {/* COMPACT HORIZONTAL COMPANY CARDS    */}
-      {/* ----------------------------------- */}
-
-      <section className="space-y-2">
-
-        {companies.map((company) => (
-          <article
-            key={company.id}
-            className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm sm:gap-4"
-          >
-
-            {/* Company name */}
-            <h2
-              className="w-16 shrink-0 break-words text-sm font-bold text-emerald-900 sm:w-28"
-              title={company.name}
-            >
-              {company.name}
-            </h2>
-
-            {/* Horizontal attendance groups */}
-            <div className="min-w-0 flex-1 overflow-x-auto">
-
-              <div className="flex w-max min-w-full items-center gap-2">
-
-                {company.groups.map((group) => (
-                  <div
-                    key={group.id}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2"
-                  >
-
-                    <span className="text-xs font-medium text-slate-500">
-                      {group.name}
-                    </span>
-
-                    <strong
-                      className={`text-base font-bold tabular-nums ${
-                        group.count === null
-                          ? "text-slate-400"
-                          : "text-slate-900"
-                      }`}
-                    >
-                      {displayCount(group.count)}
-                    </strong>
-
-                  </div>
-                ))}
-
-              </div>
-            </div>
-
-          </article>
-        ))}
-
-        {companies.length === 0 && (
-          <p className="py-4 text-center text-sm text-slate-500">
-            No attendance data.
-          </p>
-        )}
-
+        </header>
+        <ul className="meal-ledger" key={"rows-" + choice}>
+          {companies.map(company => (
+            <li key={company.id}>
+              <h2><bdi>{company.name}</bdi></h2>
+              <dl>{company.groups.map(group =>
+                <div key={group.id}><dt><bdi>{group.name}</bdi></dt><dd>{displayCount(group.count)}</dd></div>
+              )}</dl>
+            </li>
+          ))}
+        </ul>
+        {!companies.length && <p className="p-5 text-center text-slate-600">No attendance data.</p>}
       </section>
-
-      {/* ----------------------------------- */}
-      {/* MEAL SELECTION AT BOTTOM            */}
-      {/* ----------------------------------- */}
-
-      <nav
-        aria-label="Select meal"
-        className="space-y-2 pt-2"
-      >
-
-        <div className="flex items-center justify-between">
-
-          <h2 className="text-sm font-semibold text-slate-800">
-            Select Meal
-          </h2>
-
-          <Link
-            href="/dashboard/member"
-            className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
-              !requestedChoice
-                ? "bg-emerald-100 text-emerald-800"
-                : "text-emerald-700 hover:bg-emerald-50"
-            }`}
-          >
-            Auto
-          </Link>
-
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-
-          {mealOptions.map((option) => {
-            const active = choice === option.value;
-
-            return (
-              <Link
-                key={option.value}
-                href={`/dashboard/member?meal=${option.value}`}
-                aria-current={
-                  active ? "page" : undefined
-                }
-                className={`flex min-h-10 items-center justify-center rounded-lg border px-2 py-2 text-center text-xs font-semibold transition ${
-                  active
-                    ? "border-emerald-800 bg-emerald-800 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400"
-                }`}
-              >
-                {option.label}
-              </Link>
-            );
-          })}
-
-        </div>
-
+      <nav aria-label="Select meal" className="meal-choices">
+        {mealOptions.map(({ label, value }, index) => {
+          const Icon = icons[index];
+          return <Link key={value} href={"/dashboard/member?meal=" + value} scroll={false}
+            aria-current={value === choice ? "page" : undefined}><Icon size={17} />{label}</Link>;
+        })}
+        <Link href="/dashboard/member" scroll={false} data-active={!requestedChoice} aria-label={requestedChoice ? "Auto" : "Auto, enabled"}
+          className="auto-choice"><Clock3 size={17} />Auto</Link>
       </nav>
-
-    </main>
+    </div>
   );
 }
 

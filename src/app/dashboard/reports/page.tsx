@@ -7,8 +7,9 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
 
+import { loadAttendanceSource } from "../monthly-attendance/month-data";
+import { isSourceReport, withRegisterAttendance } from "./register-report";
 import ReportsDashboard, {
-  type ReportsData,
   type ReportInventoryItem,
 } from "./reports-dashboard";
 
@@ -42,29 +43,6 @@ function validRange(
   );
 
   return days >= 0 && days <= 365;
-}
-
-// ==========================================
-// VALIDATE REPORT RESPONSE
-// ==========================================
-
-function isReportsData(
-  value: unknown
-): value is ReportsData {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const object = value as Record<string, unknown>;
-
-  return (
-    object.summary !== null &&
-    typeof object.summary === "object" &&
-    Array.isArray(object.daily) &&
-    Array.isArray(object.companies) &&
-    Array.isArray(object.consumption) &&
-    Array.isArray(object.food_purchases)
-  );
 }
 
 // ==========================================
@@ -124,13 +102,18 @@ async function ReportsContent({
   // 1. LOAD REPORTS
   // ========================================
 
-  const { data, error } = await supabase.rpc(
-    "get_gpp_reports",
-    {
-      p_from: from,
-      p_to: to,
-    }
-  );
+  const [{ data, error }, register, { data: stockData, error: stockError }] = await Promise.all([
+    supabase.rpc("get_gpp_reports", { p_from: from, p_to: to }),
+    loadAttendanceSource(supabase, from, to).catch((error: unknown) => {
+      console.error("Report register load failed:", error);
+      return null;
+    }),
+    supabase.rpc("get_gpp_inventory"),
+  ]);
+
+  if (!register) {
+    return <p className="work-panel p-4 text-red-800" role="alert">Unable to load the attendance register. Try again.</p>;
+  }
 
   if (error) {
     console.error("Reports loading error:", {
@@ -146,7 +129,7 @@ async function ReportsContent({
     );
   }
 
-  if (!isReportsData(data)) {
+  if (!isSourceReport(data)) {
     return (
       <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
         The database returned an invalid report structure.
@@ -154,13 +137,13 @@ async function ReportsContent({
     );
   }
 
-  // ========================================
-  // 2. LOAD CURRENT INVENTORY
-  // ========================================
-
-  // This await is INSIDE the async function.
-  const { data: stockData, error: stockError } =
-    await supabase.rpc("get_gpp_inventory");
+  let report;
+  try {
+    report = withRegisterAttendance(data, register, from, to);
+  } catch (error) {
+    console.error("Attendance calculation failed:", error);
+    return <p className="work-panel p-4 text-red-800" role="alert">Unable to calculate attendance from the register.</p>;
+  }
 
   if (stockError || !Array.isArray(stockData)) {
     console.error(
@@ -203,7 +186,7 @@ async function ReportsContent({
 
   return (
     <ReportsDashboard
-      data={data}
+      data={report}
       from={from}
       to={to}
       today={today}

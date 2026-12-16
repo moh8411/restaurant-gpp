@@ -333,3 +333,18 @@
   }
 }
 
+
+.sectionTitle,.panelTitle { font-size:1.18rem; letter-spacing:-.032em; }
+.sectionTitle { padding:1.25rem var(--panel-inset); }
+.status { border-radius:2rem; padding:.32rem .68rem; }
+.status[data-active=true] { color:#096254; background:#dff6ef; }
+.record { transition:background-color .2s; }
+.record:hover { background:#f7fafb; }
+.record:has([aria-expanded=true]) { background:#f1f8f6; }
+.filters button[aria-pressed=true] { box-shadow:none; border-color:#83bab0; color:var(--accent); }
+.editor { border-radius:.9rem; }
+.toolbar,.row,.listHeader { padding-inline:var(--panel-inset); }
+@media(prefers-reduced-motion:no-preference) {
+ .editor,.formPanel { animation:show-form .32s var(--ease); }
+}
+@keyframes show-form { from {opacity:0; translate:0 7px;} }

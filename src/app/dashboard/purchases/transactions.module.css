@@ -293,3 +293,61 @@ details[open] > .summary svg { transform: rotate(180deg); }
   .checksLayout { grid-template-columns: minmax(0, 1.65fr) minmax(16rem, 1fr); }
   .correctionsLayout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.editor,.history { border-radius:var(--radius-2xl); }
+.panelHeading { padding-block:1.05rem; }
+.panelHeading h2 { font-size:1.16rem; font-weight:720; letter-spacing:-.03em; }
+.panelHeading h2::before { content:""; display:inline-block; height:.9em; width:.24rem; background:var(--brass); border-radius:3px; margin-right:.55rem; vertical-align:-.04em; }
+.subheading h2::before { background:var(--accent); }
+.summary,.line,.subheading { transition:background-color .18s; }
+.history details:last-child:not([open]) .summary { border-radius:0 0 1.1rem 1.1rem; }
+.summary svg,.activityRow svg { transition:transform .24s var(--ease); }
+.summary strong.summaryValue { color:var(--accent); font-size:.97rem; }
+.lineHeading h3 { color:var(--forest); }
+.mealPicker button { display:flex; flex-wrap:wrap; gap:.32rem; font-size:.82rem; }
+.mealPicker button[aria-pressed=true]:hover { background:var(--forest); }
+.lineTotals,.notice,.voidForm,.stockDetails,.remove { border-radius:.7rem; }
+.billTotal { padding:1rem; background:#edf8f4; border-radius:.8rem; }
+.billTotal > :first-child dd { color:var(--accent); }
+.saveButton { min-height:3.1rem; }
+.voidForm { border-color:#edd5d2; background:#fffcfc; }
+.auditRows li,.correctionRow { transition:background-color .18s; }
+.auditRows li:hover,.correctionRow:hover,.ledger tr:hover { background:#f7fafb; }
+.checksSummary strong { margin:.4rem 0; font-weight:720; letter-spacing:-.04em; }
+.checksSummary .meta { font-size:.8rem; }
+.checksSummary { overflow:clip; }
+.checksSummary > [data-tone=warn] { background:var(--attention-surface); }
+.checksSummary > [data-tone=error] { background:var(--danger-tint); }
+@media(prefers-reduced-motion:no-preference) {
+ .line,.voidForm,.notice,.history details[open] > .historyBody { animation:expand-in .3s var(--ease); }
+ .activityRow:hover svg { transform:translateX(3px); }
+}
+@keyframes expand-in { from {opacity:0; translate:0 6px;} }
+
+.groupCounts { display: grid; gap: .2rem; min-inline-size: 8.25rem; }
+.groupCounts > div { display: flex; gap: .7rem; align-items: baseline; justify-content: space-between; }
+.groupCounts dt { color: var(--muted); font-size: .79rem; overflow-wrap: anywhere; }
+.groupCounts dd { color: var(--forest); font-weight: 700; }
+.groupCounts [data-missing=true] dd { color: #97580c; }
+
+/* Keep each group and its action together on narrow screens. */
+@media (width < 40rem) {
+  .checkLedger, .checkLedger tbody { display: block; min-inline-size: 0; }
+  .checkLedger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .checkLedger tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas: "company status" "meal status" "counts action";
+    gap: .05rem .8rem;
+    align-items: center;
+    padding: .9rem 1rem;
+  }
+  .checkLedger th, .checkLedger td { min-inline-size: 0; padding: 0; }
+  .checkLedger tbody th { grid-area: company; min-inline-size: 0; font-size: .98rem; }
+  .checkLedger td:nth-child(2) { grid-area: meal; color: var(--muted); }
+  .checkLedger td:nth-child(3) { grid-area: counts; }
+  .checkLedger td:nth-child(4) { grid-area: status; justify-self: end; }
+  .checkLedger td:last-child { grid-area: action; justify-self: end; }
+  .checkLedger .groupCounts { margin-top: .45rem; min-inline-size: 0; }
+  .checkLedger .tableLink { padding-inline: .85rem; border-radius: .7rem; background: #e4f5f1; }
+}

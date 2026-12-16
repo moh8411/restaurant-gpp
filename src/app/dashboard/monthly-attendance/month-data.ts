@@ -25,19 +25,41 @@ export function isAttendanceMonth(month: string) {
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-export async function loadAttendanceGroups(supabase: Client, firstDate: string, lastDate: string) {
-  const [activeCompanies, categories, assignments, records] = await Promise.all([
-    readRows((from, to) => supabase.from("companies").select("id,name")
-      .eq("is_active", true).order("name").order("id").range(from, to)),
+export type AttendanceSource = {
+  companies: { id: string; name: string; is_active: boolean }[];
+  categories: { id: string; name: string }[];
+  records: {
+    attendance_date: string; meal: string; company_id: string;
+    category_id: string; head_count: number | null;
+  }[];
+};
+
+export async function loadAttendanceSource(
+  supabase: Client,
+  firstDate: string,
+  lastDate: string,
+): Promise<AttendanceSource> {
+  const [companies, categories, records] = await Promise.all([
+    readRows((from, to) => supabase.from("companies").select("id,name,is_active")
+      .order("name").order("id").range(from, to)),
     readRows((from, to) => supabase.from("gpp_attendance_categories").select("id,name")
       .order("id").range(from, to)),
-    readRows((from, to) => supabase.from("gpp_company_attendance_categories").select("company_id,category_id")
-      .eq("is_enabled", true).order("company_id").order("category_id").range(from, to)),
     readRows((from, to) => supabase.from("gpp_attendance_group_counts")
       .select("attendance_date,meal,company_id,category_id,head_count")
       .gte("attendance_date", firstDate).lte("attendance_date", lastDate)
       .order("attendance_date").order("meal").order("company_id").order("category_id").range(from, to)),
   ]);
+  return { companies, categories, records };
+}
+
+export async function loadAttendanceGroups(supabase: Client, firstDate: string, lastDate: string) {
+  const [source, assignments] = await Promise.all([
+    loadAttendanceSource(supabase, firstDate, lastDate),
+    readRows((from, to) => supabase.from("gpp_company_attendance_categories").select("company_id,category_id")
+      .eq("is_enabled", true).order("company_id").order("category_id").range(from, to)),
+  ]);
+  const { categories, records } = source;
+  const activeCompanies = source.companies.filter(company => company.is_active);
 
   const categoriesById = new Map<string, string>(categories.map(({ id, name }) => [id, name]));
   const groupsByCompany = new Map<string, { id: string; name: string }[]>();
@@ -56,15 +78,42 @@ export async function loadAttendanceGroups(supabase: Client, firstDate: string, 
 
   const counts = new Map<string, number>();
   for (const { attendance_date, meal, company_id, category_id, head_count } of records) {
-    counts.set([attendance_date, meal, company_id, category_id].join("|"), head_count);
+    if (head_count !== null) counts.set([attendance_date, meal, company_id, category_id].join("|"), Number(head_count));
   }
 
   return {
+    source,
     companies,
     countFor(date: string, meal: string, company: string, group: string) {
       return counts.get([date, meal, company, group].join("|")) ?? null;
     },
   };
+}
+
+// A count of zero is a recorded answer. An unassigned category is never required.
+export function attendanceChecks(attendance: Awaited<ReturnType<typeof loadAttendanceGroups>>, date: string) {
+  return attendance.companies.flatMap((company) => meals.map((meal) => {
+    const groups = company.groups.map((group) => ({
+      ...group,
+      count: attendance.countFor(date, meal, company.id, group.id),
+    }));
+    const recorded = groups.filter(({ count }) => count !== null).length;
+    return {
+      companyId: company.id, companyName: company.name, meal, groups, recorded,
+      complete: recorded === groups.length,
+    };
+  }));
+}
+
+export function mealAttention(checks: ReturnType<typeof attendanceChecks>) {
+  const expectedGroups = checks.filter(({ meal }) => meal === meals[0])
+    .reduce((total, row) => total + row.groups.length, 0);
+  const unfinished = meals.map((meal) => ({
+    meal,
+    recordedGroups: checks.filter((row) => row.meal === meal)
+      .reduce((total, row) => total + row.recorded, 0),
+  })).filter(({ recordedGroups }) => recordedGroups < expectedGroups);
+  return { expectedGroups, unfinished };
 }
 
 export async function loadAttendanceMonth(supabase: Client, month: string) {

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateAttendance } from "../revalidate-attendance";
 import { isCalendarDate } from "@/lib/calendar-date";
 import { createClient } from "@/lib/supabase/server";
 import { meals } from "./attendance-rules";
@@ -162,9 +162,7 @@ export async function saveMonthlyMealRow(
     };
   }
 
-  revalidatePath("/dashboard");
-  revalidatePath("/dashboard/monthly-attendance");
-  revalidatePath("/dashboard/member");
+  revalidateAttendance();
 
   return {
     success: true,

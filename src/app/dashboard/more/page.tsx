@@ -92,7 +92,7 @@ async function MoreContent() {
 
   return (
     <div className={styles.page}>
-      <PageHeading title="More Modules" />
+      <PageHeading title="More" />
       <nav aria-label="Restaurant modules" className={styles.groups}>
         {groups.map(({ id, title, modules }) => (
           <section key={id} aria-labelledby={id} className={styles.group}>

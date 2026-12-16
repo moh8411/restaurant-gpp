@@ -93,7 +93,7 @@ export default function InventoryUI({ items, isAdmin }: { items: InventoryItem[]
           <label className={styles.search}>
             <Search size={17} aria-hidden="true" />
             <span className="sr-only">Search food items</span>
-            <input type="search" value={query} placeholder="Search items" dir="auto" onChange={(event) => {
+            <input type="search" value={query} placeholder="Search" dir="auto" onChange={(event) => {
               setQuery(event.target.value);
               setPage(1);
             }} />

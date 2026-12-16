@@ -2,7 +2,7 @@
   --stock-line: var(--line, #d8ded7);
   --stock-muted: var(--muted, #505e56);
   --stock-attention: #97400f;
-  --stock-green: #215943;
+  --stock-green: var(--accent);
   --stock-tint: #eaf1eb;
   --stock-inset: clamp(.75rem, 2.4vw, 1.25rem);
   min-inline-size: 0;
@@ -93,11 +93,11 @@
 }
 
 .totals button:hover {
-  background: #2c493d;
+  background: #245069;
 }
 
 .totals button[aria-pressed="true"] {
-  background: #345649;
+  background: #126961;
   position: relative;
 }
 
@@ -105,7 +105,7 @@
   position: absolute;
   inset: auto 0 0;
   block-size: 3px;
-  background: #b8d6c2;
+  background: var(--brass);
   content: "";
 }
 
@@ -802,4 +802,32 @@ html:has(.dialog[open]) {
 @keyframes ledger-arrive {
   from { transform: translateY(3px); }
   to { transform: translateY(0); }
+}
+
+.totals { gap:.5rem; background:transparent; overflow:visible; }
+.totals > * { border-radius:.9rem; border:1px solid var(--line); background:white; color:var(--forest); box-shadow:var(--lift); }
+.totals span { color:var(--muted); font-size:.78rem; }
+.totals [data-attention=true] strong { color:#a94019; }
+.totals button:hover { background:#edf8f6; }
+.totals button[aria-pressed=true] { background:var(--forest); border-color:var(--forest); color:white; }
+.totals button[aria-pressed=true] span { color:#e6f2fa; }
+.totals button[aria-pressed=true] strong { color:white; }
+.totals button[aria-pressed=true]::after { inset-inline:22%; border-radius:4px 4px 0 0; }
+.totals button:focus-visible { outline-color:var(--focus); }
+.page .panel,.dialog { border-radius:var(--radius-2xl); }
+.panelHeader { padding-block:1rem; }
+.panelHeader h2,.dialogHeader h2 { font-size:1.2rem; font-weight:720; }
+.viewSwitch,.viewSwitch button,.direction button { border-radius:.7rem; }
+.status { border-radius:2rem; }
+@media(prefers-reduced-motion:no-preference) {
+ .movementList,.rowDetails { animation:slide-in .32s var(--ease); }
+}
+@keyframes slide-in { from { opacity:0; translate:0 5px; } }
+
+@container stock-workspace (width < 22rem) {
+ .tools .sort,.tools .search { flex:1 1 100%; }
+ .totals > * { flex-wrap:wrap; gap:.1rem; }
+}
+@container stock-workspace (width >= 33rem) and (width < 48rem) {
+ .totals > :nth-child(n) { padding:.6rem; flex-wrap:wrap; }
 }

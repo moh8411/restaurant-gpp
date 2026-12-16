@@ -9,55 +9,8 @@ import { requireSuperAdmin } from "@/lib/auth/require-super-admin";
 import DashboardOverview, {
   type DashboardStockItem,
 } from "./dashboard-overview";
-import { loadMealAttention } from "./meal-attention";
-
-import type { ReportsData } from "./reports/reports-dashboard";
-
-// ==========================================
-// VERIFY REPORT RESPONSE
-// ==========================================
-
-function isReportsData(
-  value: unknown
-): value is ReportsData {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value)
-  ) {
-    return false;
-  }
-
-  const report = value as Record<string, unknown>;
-
-  if (
-    !report.summary ||
-    typeof report.summary !== "object" ||
-    Array.isArray(report.summary)
-  ) {
-    return false;
-  }
-
-  const summary = report.summary as Record<
-    string,
-    unknown
-  >;
-
-  return (
-    typeof summary.total_visits === "number" &&
-    typeof summary.iraqi_visits === "number" &&
-    typeof summary.pakistani_visits === "number" &&
-    typeof summary.bill_count === "number" &&
-    typeof summary.consumption_count === "number" &&
-    typeof summary.purchases_iqd === "string" &&
-    typeof summary.purchases_usd === "string" &&
-    typeof summary.total_iqd_equivalent === "string" &&
-    Array.isArray(report.daily) &&
-    Array.isArray(report.companies) &&
-    Array.isArray(report.consumption) &&
-    Array.isArray(report.food_purchases)
-  );
-}
+import { loadDashboardAttendance } from "./meal-attention";
+import { isSourceReport, withRegisterAttendance } from "./reports/register-report";
 
 // ==========================================
 // ERROR COMPONENT
@@ -108,8 +61,7 @@ async function DashboardContent() {
     todayResult,
     weekResult,
     inventoryResult,
-    companiesResult,
-    mealAttention,
+    attendance,
   ] = await Promise.all([
     // Today's attendance, purchases,
     // consumption, and company totals.
@@ -127,17 +79,8 @@ async function DashboardContent() {
     // Live inventory balances and warnings.
     supabase.rpc("get_gpp_inventory"),
 
-    // Count active registered companies.
-    supabase
-      .from("companies")
-      .select("id", {
-        count: "exact",
-        head: true,
-      })
-      .eq("is_active", true),
-
-    loadMealAttention(supabase, today).catch((error: unknown) => {
-      console.error("Dashboard meal attention load failed:", error);
+    loadDashboardAttendance(supabase, weekStart, today).catch((error: unknown) => {
+      console.error("Dashboard attendance load failed:", error);
       return null;
     }),
   ]);
@@ -150,22 +93,18 @@ async function DashboardContent() {
     todayResult.error ||
     weekResult.error ||
     inventoryResult.error ||
-    companiesResult.error
+    !attendance
   ) {
     console.error("Dashboard data load failed:", {
       today: todayResult.error?.message,
       week: weekResult.error?.message,
       inventory: inventoryResult.error?.message,
-      companies: companiesResult.error?.message,
+      attendanceUnavailable: !attendance,
     });
 
     return (
       <DashboardError
-        message={
-          "Unable to load dashboard data. " +
-          "Verify the Step 9 inventory function " +
-          "and Step 12 reporting function."
-        }
+        message="Unable to load the dashboard. Verify access to attendance, reporting and inventory data."
       />
     );
   }
@@ -175,8 +114,8 @@ async function DashboardContent() {
   // ========================================
 
   if (
-    !isReportsData(todayResult.data) ||
-    !isReportsData(weekResult.data)
+    !isSourceReport(todayResult.data) ||
+    !isSourceReport(weekResult.data)
   ) {
     return (
       <DashboardError
@@ -231,14 +170,23 @@ async function DashboardContent() {
   // RENDER REAL DASHBOARD
   // ========================================
 
+  let todayReport, weeklyReport;
+  try {
+    todayReport = withRegisterAttendance(todayResult.data, attendance.source, today, today);
+    weeklyReport = withRegisterAttendance(weekResult.data, attendance.source, weekStart, today);
+  } catch (error) {
+    console.error("Dashboard attendance calculation failed:", error);
+    return <DashboardError message="Unable to calculate attendance from the register." />;
+  }
+
   return (
     <DashboardOverview
       today={today}
-      todayReport={todayResult.data}
-      weeklyReport={weekResult.data}
+      todayReport={todayReport}
+      weeklyReport={weeklyReport}
       inventory={inventory}
-      activeCompanies={companiesResult.count ?? 0}
-      mealAttention={mealAttention}
+      activeCompanies={attendance.source.companies.filter(company => company.is_active).length}
+      mealAttention={attendance.progress}
     />
   );
 }
